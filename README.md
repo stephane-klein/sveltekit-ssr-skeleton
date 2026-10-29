@@ -10,7 +10,7 @@ This new skeleton is built on top of [nodejs-pg-playground](https://github.com/s
 
 - Runtime: Node.js 24 (ESM)
 - Package manager: pnpm
-- Framework: SvelteKit 2 (SSR)
+- Framework: SvelteKit 3 (SSR)
 - Bundler: Vite
 - Adapter: @sveltejs/adapter-node
 - Database: PostgreSQL 18
