@@ -33,6 +33,7 @@ This new skeleton is built on top of [nodejs-pg-playground](https://github.com/s
 - **API documentation** — interactive reference at `/api/reference` powered by [Scalar](https://scalar.com/)
 - **OpenAPI spec** — auto-generated and served at `/api/v1/openapi.json`
 - **Idempotent user provisioning (GitOps)** — admin API `PUT /api/v1/admin/users` and `PUT /api/v1/admin/users/sync` to create/update/delete users from a declared desired state, safe to re-apply in CI/CD or a reconciliation loop
+- **Jobs and cron** — PostgreSQL-backed asynchronous jobs and cron schedules, enqueued from server code (no public endpoint), run by a separate worker or optionally in the web process; see [ADR 005](docs/decisions/2026-11_005-postgresql-job-queue.md)
 - **Metrics** — Prometheus endpoint at `/-/metrics` via [`@prometheus-io/client`](https://github.com/prometheus/client_js)
 - **SSR/CSR tech info popup** — performance popup (bottom-right, `tech info` button) showing total time, server processing, PostgreSQL queries, network roundtrip, hydration/rendering, and version info (build timestamp, GitHub commit link) for both SSR (first full page load) and CSR (client navigation). Uses `Server-Timing` header + Performance API — no extra requests.
 - **Helm chart** — Kubernetes deployment with Prometheus auto-scraping (`prometheus.io/*` pod annotations) and Grafana dashboard (ConfigMap sidecar pattern)
@@ -132,6 +133,7 @@ The webapp daemon picks up `AUTHELIA_*` automatically (pitchfork runs it through
 ```bash
 $ mise run sync-users         # create users (see ./api-payloads-examples/users-sync.json)
 $ mise run preview-prod-build # build and run production server on http://localhost:3000
+$ pnpm worker                 # run the job worker in a separate process
 ```
 
 ### Stopping and cleaning up
@@ -388,6 +390,24 @@ $ curl -X POST -H "Authorization: Bearer <token>" \
     -H "Content-Type: application/json" \
     -d '{"firstname":"Alice","lastname":"Martin"}' \
     http://localhost:5173/api/v1/contacts/
+```
+
+## Jobs and cron
+
+The queue is stored in PostgreSQL. The architecture decision is in [ADR 005](docs/decisions/2026-11_005-postgresql-job-queue.md); the operational reference is [`docs/agents/jobs.md`](docs/agents/jobs.md).
+
+The web process starts no worker by default. The nominal mode is a separate process or container: `pnpm worker` in development, and the image's `worker` command (`entrypoint.sh worker`) in production. Set `MY_APP_WORKER_MODE=in-process` to start the same worker inside the web process.
+
+The heartbeat and lock timeout are configurable with `MY_APP_JOB_HEARTBEAT_SECONDS` and `MY_APP_JOB_LOCK_TIMEOUT_SECONDS`. The default schedule `demo.tick` runs every minute; `demo.wait` sleeps for the number of seconds in its payload.
+
+`/jobs-demo` is a private demo page. It starts a 30-second `demo.process` job, lists the latest jobs, and offers buttons to stop a job or simulate a worker crash. It exists to try the queue; remove it when the project has its own job screens.
+
+There is no REST endpoint for jobs or schedules. Call `enqueueJob` from the server code that owns the action, or insert into `jobs` from SQL. Read a job's state with SQL, as shown in [`docs/agents/jobs.md`](docs/agents/jobs.md).
+
+```js
+import { enqueueJob } from "#lib/server/jobs/enqueue.js";
+
+await enqueueJob("demo.wait", { seconds: 5 });
 ```
 
 ## Deployment Playground

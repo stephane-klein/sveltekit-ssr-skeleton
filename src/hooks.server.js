@@ -16,6 +16,7 @@ import { logger } from "#lib/server/logger.js";
 import { renderDuration } from "#lib/server/metrics.js";
 import { runWithMetrics as runWithPgMetrics, summarize as summarizePgMetrics } from "#lib/server/pg-metrics.js";
 import { installShutdown } from "#lib/server/lifecycle.js";
+import { startJobWorker } from "#lib/server/jobs/worker.js";
 import { logAutheliaConfig } from "#lib/server/auth/oidc.js";
 import { verifySmtpConnection } from "#lib/server/email/mailer.js";
 
@@ -23,6 +24,16 @@ export const init = () => {
     installShutdown({ dev });
     logAutheliaConfig();
     verifySmtpConnection();
+
+    if (process.env.MY_APP_WORKER_MODE === "in-process") {
+        startJobWorker()
+            .then((worker) => {
+                logger.info({ workerId: worker.workerId }, "Job worker started in the web process");
+            })
+            .catch((error) => {
+                logger.error({ error }, "Failed to start the job worker");
+            });
+    }
 };
 
 const LOCALE_COOKIE = "locale";

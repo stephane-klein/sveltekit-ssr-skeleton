@@ -237,6 +237,11 @@ The source code of this project does not strictly follow these rules. This
 section lists the exceptions and the reason for each one. Do not try to fix
 them.
 
+### Exceptions to rule 1 — Compose instead of looping
+
+- **Long-running loop** — `src/lib/server/jobs/worker.js` (`runLoop`). The
+  worker reads an unbounded stream of jobs and exits on shutdown.
+
 ### Exceptions to rule 2 — Do not mutate
 
 - **Stream read** — `src/add-user.js` (`chunks.push` on `process.stdin`). The

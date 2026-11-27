@@ -15,6 +15,8 @@ const config = {
         sveltekit({
             adapter: adapter(),
             csrf: { trustedOrigins: trustAllOrigins ? ["*"] : [] },
+            experimental: { remoteFunctions: true },
+            compilerOptions: { experimental: { async: true } },
         }),
         paraglideVitePlugin({
             project: "./project.inlang",

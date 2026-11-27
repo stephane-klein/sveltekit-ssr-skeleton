@@ -11,6 +11,7 @@
     "lint": "eslint . --max-warnings 0",
     "lint:pkg": "pnpm npmPkgJsonLint .",
     "test": "node --test \"test/**/*.test.js\"",
+    "test:db": "node --test test/jobs/db.js",
     "dev": "bash scripts/export-git-env.sh vite dev",
     "build": "vite build",
     "preview": "bash scripts/export-git-env.sh vite preview",
@@ -18,7 +19,8 @@
     "seed": "node src/seed.js",
     "add-user": "node src/add-user.js",
     "create-api-token": "node src/create-api-token.js",
-    "hash-password": "node src/hash-password.js"
+    "hash-password": "node src/hash-password.js",
+    "worker": "node src/worker.js"
   },
   "imports": {
     "#lib/*": "./src/lib/*"
@@ -28,6 +30,7 @@
     "@prometheus-io/client": "~0.16.1",
     "@scalar/sveltekit": "~0.3.39",
     "@valibot/to-json-schema": "~1.8.0",
+    "croner": "~11.0.1",
     "js-yaml": "~5.5.0",
     "nanoid": "~6.0.2",
     "nodemailer": "~10.6.0",

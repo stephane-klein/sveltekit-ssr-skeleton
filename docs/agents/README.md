@@ -19,5 +19,6 @@ Files are loaded on demand by the agent toolchain.
 - [`api-schemas.md`](./api-schemas.md) — request-body schemas (valibot) shared by the REST API routes and the OpenAPI generator
 - [`application-architecture.md`](./application-architecture.md) — the application architecture: label truth, the graph, writes, database schema, naming
 - [`i18n.md`](./i18n.md) — Paraglide JS i18n implementation details
+- [`jobs.md`](./jobs.md) — asynchronous jobs, claim loop, retries, heartbeat and cron schedules
 - [`node-paradigms.md`](./node-paradigms.md) — JavaScript style in practice, approved exceptions and review questions
 - [`sql-functions.md`](./sql-functions.md) — stored functions (`sqls/functions.sql`) reloaded on every migrate

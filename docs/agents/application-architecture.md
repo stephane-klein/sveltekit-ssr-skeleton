@@ -44,6 +44,21 @@ A page load runs on the server (`+page.server.js`), calls its stored function,
 and returns the data the page needs. The browser receives HTML and hydrates it;
 it does not fetch the page data through the public API.
 
+## Live data
+
+Some pages need data that changes while the page is open. For those pages I accept
+SvelteKit remote functions, even though the feature is experimental in SvelteKit
+3.3.1. I enable it with `experimental.remoteFunctions` in `vite.config.js`,
+together with `compilerOptions.experimental.async`.
+
+A live table uses `query.live`. The remote function lives next to its page in
+`_components/<name>.remote.js`, checks the user, calls the page's stored function,
+and yields a new document every second. The first yield is the value SSR renders.
+
+The experimental status is an accepted risk: the API may change or be removed. It
+is limited to live pages; ordinary pages keep their `+page.server.js` load and
+their stored function.
+
 ## What this is not
 
 The architecture is defined as much by what it refuses as by what it keeps. The

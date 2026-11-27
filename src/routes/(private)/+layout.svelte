@@ -28,6 +28,13 @@
             </a>
             |
             <a
+                href="/jobs-demo"
+                class="text-sm text-gray-500 no-underline hover:text-blue-600 hover:underline"
+            >
+                {m.nav_jobs_demo()}
+            </a>
+            |
+            <a
                 href="/my/profile"
                 class="text-sm text-gray-500 no-underline hover:text-blue-600 hover:underline"
             >

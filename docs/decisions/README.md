@@ -12,3 +12,4 @@ when present, is named `<record>.fr.md`.
 - [`2026-11_002-single-sql-function-per-page-render.md`](./2026-11_002-single-sql-function-per-page-render.md) — One stored SQL function (CTE + JSON) per page render ([en français](./2026-11_002-single-sql-function-per-page-render.fr.md))
 - [`2026-11_003-agent-documentation-layers.md`](./2026-11_003-agent-documentation-layers.md) — Three layers for agent instructions
 - [`2026-11_004-application-architecture.md`](./2026-11_004-application-architecture.md) — Application architecture: URL and database schema rather than technical layers ([en français](./2026-11_004-application-architecture.fr.md))
+- [`2026-11_005-postgresql-job-queue.md`](./2026-11_005-postgresql-job-queue.md) — PostgreSQL-backed job queue and cron scheduler ([en français](./2026-11_005-postgresql-job-queue.fr.md))
