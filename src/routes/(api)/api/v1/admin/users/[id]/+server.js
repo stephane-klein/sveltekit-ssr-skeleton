@@ -3,7 +3,7 @@ import { hashPassword } from "#lib/server/auth.js";
 import { sql } from "#lib/server/pg.js";
 import { problem } from "#lib/server/problem.js";
 import { normalizeUserFields } from "#lib/server/user-fields.js";
-import { userPatchSchema } from "#lib/server/user-schema.js";
+import { userPatchSchema } from "#lib/server/api-schemas/user.js";
 import { requireAdminToken } from "../../_helpers.js";
 
 function userLinks(id) {

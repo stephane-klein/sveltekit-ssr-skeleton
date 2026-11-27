@@ -16,6 +16,7 @@ discrepancy, it should flag it.
 Files are loaded on demand by the agent toolchain.
 
 - [`agent-documentation.md`](./agent-documentation.md) — where agent rules, skills and reference docs live
+- [`api-schemas.md`](./api-schemas.md) — request-body schemas (valibot) shared by the REST API routes and the OpenAPI generator
 - [`application-architecture.md`](./application-architecture.md) — the application architecture: label truth, the graph, writes, database schema, naming
 - [`i18n.md`](./i18n.md) — Paraglide JS i18n implementation details
 - [`node-paradigms.md`](./node-paradigms.md) — JavaScript style in practice, approved exceptions and review questions

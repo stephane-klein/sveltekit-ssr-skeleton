@@ -1,5 +1,5 @@
 import { safeParse } from "valibot";
-import { contactUpdateSchema } from "#lib/server/contact-schema.js";
+import { contactUpdateSchema } from "#lib/server/api-schemas/contact.js";
 import { sql } from "#lib/server/pg.js";
 import { problem } from "#lib/server/problem.js";
 import { requireUser } from "#lib/server/require-user.js";

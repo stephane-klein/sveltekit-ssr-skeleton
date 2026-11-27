@@ -5,7 +5,7 @@
 // plan, never from counters. planApiTokenChange() is the model this follows.
 import { safeParse } from "valibot";
 import { planApiTokenChange } from "./api-token-sync.js";
-import { userSyncUpsertSchema } from "#lib/server/user-schema.js";
+import { userSyncUpsertSchema } from "#lib/server/api-schemas/user.js";
 import { normalizeUserFields } from "#lib/server/user-fields.js";
 
 export class SyncError extends Error {

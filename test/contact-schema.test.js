@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { safeParse } from "valibot";
 
-import { contactCreateSchema, contactUpdateSchema } from "../src/lib/server/contact-schema.js";
+import { contactCreateSchema, contactUpdateSchema } from "../src/lib/server/api-schemas/contact.js";
 
 test("create requires lastname", () => {
     const result = safeParse(contactCreateSchema, { firstname: "Alice" });
