@@ -2,7 +2,7 @@ import { safeParse } from "valibot";
 import { contactCreateSchema } from "#lib/server/api-schemas/contact.js";
 import { sql } from "#lib/server/pg.js";
 import { problem } from "#lib/server/problem.js";
-import { requireUser } from "#lib/server/require-user.js";
+import { requireUser } from "#lib/server/auth/require-user.js";
 
 export async function GET(event) {
     const authError = requireUser(event);

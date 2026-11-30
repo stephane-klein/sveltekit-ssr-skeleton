@@ -126,7 +126,7 @@ This project uses **SvelteKit 2** with `@sveltejs/adapter-node` for SSR.
 Endpoints under `(api)/` — and any other `+server.js` route outside the
 `(private)` group — are **not** covered by the `(private)/+layout.server.js`
 guard. Every handler that requires an authenticated user must call
-`requireUser(event)` from `#lib/server/require-user.js` before doing any work:
+`requireUser(event)` from `#lib/server/auth/require-user.js` before doing any work:
 
 ```js
 const authError = requireUser(event);

@@ -11,12 +11,12 @@ import {
     recordApiTokenUse,
     renewSession,
     setSessionCookie,
-} from "#lib/server/auth.js";
+} from "#lib/server/auth/index.js";
 import { logger } from "#lib/server/logger.js";
 import { renderDuration } from "#lib/server/metrics.js";
 import { runWithMetrics as runWithPgMetrics, summarize as summarizePgMetrics } from "#lib/server/pg-metrics.js";
 import { installShutdown } from "#lib/server/lifecycle.js";
-import { logAutheliaConfig } from "#lib/server/oidc.js";
+import { logAutheliaConfig } from "#lib/server/auth/oidc.js";
 import { verifySmtpConnection } from "#lib/server/email/mailer.js";
 
 export const init = () => {

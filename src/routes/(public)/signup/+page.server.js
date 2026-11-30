@@ -1,7 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
-import { hashPassword, generateId } from "#lib/server/auth.js";
+import { hashPassword, generateId } from "#lib/server/auth/index.js";
 import { sql } from "#lib/server/pg.js";
-import { isSignupEnabled } from "#lib/server/signup.js";
+import { isSignupEnabled } from "#lib/server/auth/signup.js";
 
 export const actions = {
     default: async ({ request }) => {

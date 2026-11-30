@@ -1,4 +1,4 @@
-import { generateApiTokenSecret, generateId, hashPassword, hashToken } from "#lib/server/auth.js";
+import { generateApiTokenSecret, generateId, hashPassword, hashToken } from "#lib/server/auth/index.js";
 import { SyncError, planUserSync, validateUpsertItem } from "#lib/server/user-sync.js";
 import { sql } from "#lib/server/pg.js";
 import { problem } from "#lib/server/problem.js";

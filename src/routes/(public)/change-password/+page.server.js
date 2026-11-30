@@ -1,5 +1,5 @@
 import { redirect, fail } from "@sveltejs/kit";
-import { hashPassword, hashToken, validatePasswordResetToken } from "#lib/server/auth.js";
+import { hashPassword, hashToken, validatePasswordResetToken } from "#lib/server/auth/index.js";
 import { sql } from "#lib/server/pg.js";
 
 export async function load(event) {
