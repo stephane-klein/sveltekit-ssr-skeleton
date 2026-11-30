@@ -1,7 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { getAppOrigin } from "#lib/server/app-origin.js";
 import { createSession, createMagicLoginToken, setSessionCookie, verifyPassword } from "#lib/server/auth.js";
-import { isMailAvailable, sendMail } from "#lib/server/mailer.js";
+import { isMailAvailable, sendMail } from "#lib/server/email/mailer.js";
 import { logger } from "#lib/server/logger.js";
 import { sql } from "#lib/server/pg.js";
 import { renderEmail } from "#lib/server/email/index.js";
