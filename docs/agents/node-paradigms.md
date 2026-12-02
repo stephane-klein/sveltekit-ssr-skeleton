@@ -233,17 +233,22 @@ column stays on one line. `tx` tagged templates follow the same layout.
 
 ## Approved exceptions
 
-| Construct             | Where                                              | Why                                                |
-| :-------------------- | :------------------------------------------------- | :------------------------------------------------- |
-| Retry with early exit | `src/lib/server/pg.js` (`waitForDb`)               | The sequence and the stop condition are the point. |
-| Stream read           | `src/add-user.js` (`for await` on `process.stdin`) | The stream produces chunks.                        |
-| Registry              | `src/lib/server/lifecycle.js` (`onShutdown`)       | The callback list is the state.                    |
-| Module cache          | `src/lib/server/oidc.js` (`endpointsCache`)        | The cache is the design.                           |
-| Rune declaration      | `.svelte` files                                    | The documented Svelte form uses `let`.             |
-| URL builder           | `src/lib/server/oidc.js`                           | `URL` and `URLSearchParams` mutate by design.      |
+The source code of this project does not strictly follow these rules. This
+section lists the exceptions and the reason for each one. Do not try to fix
+them.
 
-Do not "fix" an exception. When a new case looks like one, add a row with the
-file and the reason. `AGENTS.md` already points to this table.
+### Exceptions to rule 2 — Do not mutate
+
+- **Stream read** — `src/add-user.js` (`chunks.push` on `process.stdin`). The
+  stream gives chunks one at a time, so `map` cannot build the array.
+- **Registry** — `src/lib/server/lifecycle.js` (`onShutdown`). The callback
+  list is the state.
+- **Module cache** — `src/lib/server/oidc.js` (`endpointsCache`). The cache is
+  the point.
+- **Rune declaration** — `.svelte` files. The Svelte documentation uses `let`
+  for a rune.
+- **URL builder** — `src/lib/server/oidc.js` (`URL`, `URLSearchParams`). Both
+  objects change themselves, and the API has no other way.
 
 ## Review questions
 
@@ -257,7 +262,7 @@ file and the reason. `AGENTS.md` already points to this table.
 - Does a function decide and write? Extract the decision.
 - Is a multi-column SQL list packed onto one line? Put each column on its own
   line.
-- Does the construct appear in the exceptions table? Leave it alone.
+- Does the construct appear in the exceptions list? Leave it alone.
 - Did the behavior change? For a refactor, no.
 
 ## Definition of done
