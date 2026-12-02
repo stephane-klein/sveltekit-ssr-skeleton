@@ -16,7 +16,9 @@ Skeleton gathering standard components configuration for SvelteKit web applicati
 
 ## Code Quality
 
-ESLint (`eslint.config.js`) and Prettier (`prettier.config.js`) own style. `pnpm lint` checks, `pnpm format` rewrites, `pnpm check:agents` checks the agent documentation invariants, and `pnpm check` runs all three.
+ESLint (`eslint.config.js`), Prettier (`prettier.config.js`) and dprint (`dprint.json`) own style. `pnpm lint` checks, `pnpm format` rewrites, `pnpm check:agents` checks the agent documentation invariants, and `pnpm check` runs all of them.
+
+Write every Markdown paragraph and list item on one line; never wrap a sentence by hand. dprint formats `*.md` with `textWrap: "never"` and aligned tables: `pnpm format` rewrites the files and `pnpm check` verifies them. Code blocks and YAML frontmatter keep their own layout. A manual wrap makes a one-word edit touch every following line.
 
 ## Application Architecture
 
