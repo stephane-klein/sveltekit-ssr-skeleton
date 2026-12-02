@@ -22,6 +22,7 @@ This new skeleton is built on top of [nodejs-pg-playground](https://github.com/s
 - i18n: [Paraglide JS](https://paraglidejs.com/) (cookie-based, no URL prefix)
 - Lint / Format: ESLint + Prettier (eslint-plugin-svelte, prettier-plugin-svelte)
 - Tooling: [Mise](https://mise.jdx.dev/), [Pitchfork](https://pitchfork.jdx.dev/)
+- DevTools: [Svelte DevTools for Vite](https://sveltejs.github.io/vite-devtools-svelte/) in the [Vite DevTools](https://devtools.vite.dev/) dock (dev server only)
 - Dev mail: [Mailpit](https://github.com/axllent/mailpit) (SMTP + web UI)
 - Containers: Podman Compose
 - Secret detection: [betterleaks](https://github.com/betterleaks/betterleaks)
@@ -86,6 +87,10 @@ $ pitchfork logs webapp --tail
 ```
 
 Open http://localhost:5173 in your browser.
+
+The dev server also exposes the Svelte DevTools. Open the floating Vite
+DevTools handle in the page, then **Svelte tools**. The first visit asks for a
+one-time code printed by `pitchfork logs webapp`.
 
 Default user (see [`./sqls/seeds/00002_users.sql`](./sqls/seeds/00002_users.sql)):
 
