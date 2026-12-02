@@ -15,7 +15,6 @@ export default {
                 svelteIndentScriptAndStyle: true,
             },
         },
-        { files: "*.md", options: { tabWidth: 2 } },
         { files: "*.{yaml,yml}", options: { tabWidth: 2 } },
     ],
 };

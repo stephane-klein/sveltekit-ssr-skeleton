@@ -21,8 +21,7 @@ Where:
 
 ## Template
 
-Copy the following and fill in. The heading structure follows
-`docs/decisions/2026-11_004-application-architecture.md`.
+Copy the following and fill in. The heading structure follows `docs/decisions/2026-11_004-application-architecture.md`.
 
 ```markdown
 ---
@@ -87,10 +86,7 @@ Chosen option: **{X}. {option name}**, because {justification}.
 - {link to a related ADR, document, or external source}
 ```
 
-In `## Decision Outcome`, write one `###` subsection per rule when the decision has
-several rules. In `### Strengths and weaknesses of the chosen option`, repeat one
-bold lead-in per decision driver. In `## Pros and Cons of the Other Options`, add
-one `###` per option that was not chosen.
+In `## Decision Outcome`, write one `###` subsection per rule when the decision has several rules. In `### Strengths and weaknesses of the chosen option`, repeat one bold lead-in per decision driver. In `## Pros and Cons of the Other Options`, add one `###` per option that was not chosen.
 
 ## Workflow
 

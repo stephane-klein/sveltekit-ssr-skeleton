@@ -50,18 +50,10 @@ This project was developed using:
 
 - Monorepository and monolithic application pattern ([notes](https://notes.sklein.xyz/2025-05-06_2224/zen/))
 - Raw SQL — no ORM
-- Application architecture structured around the URL routes and the database
-  schema: the file tree mirrors the URLs, each page owns its components, and the
-  schema carries the constraints
-  ([read the application architecture](docs/agents/application-architecture.md))
-- Server-informed UI: the server sends each page the data it needs in one
-  page-specific payload; the frontend is not a generic API client
-  ([read the rationale](https://max.engineer/server-informed-ui))
-- No layered, hexagonal or DDD architecture: the page, the SQL function and the
-  database schema are the whole structure
-- External libraries are welcome when they solve one precise problem, live in
-  their own repository and are well documented; generic frameworks that impose
-  an architecture are not.
+- Application architecture structured around the URL routes and the database schema: the file tree mirrors the URLs, each page owns its components, and the schema carries the constraints ([read the application architecture](docs/agents/application-architecture.md))
+- Server-informed UI: the server sends each page the data it needs in one page-specific payload; the frontend is not a generic API client ([read the rationale](https://max.engineer/server-informed-ui))
+- No layered, hexagonal or DDD architecture: the page, the SQL function and the database schema are the whole structure
+- External libraries are welcome when they solve one precise problem, live in their own repository and are well documented; generic frameworks that impose an architecture are not.
 - UI development follows the conventions in [sklein-utilitarian-ui-skill](https://github.com/stephane-klein/sklein-utilitarian-ui-skill)
 - Trying to embrace [Radical Simplicity](https://www.radicalsimpli.city/): reducing accidental complexity, applying LEAN techniques
 - Vigilance against [cargo cult](https://en.wikipedia.org/wiki/Cargo_cult)
@@ -73,9 +65,7 @@ Install [mise](https://mise.jdx.dev/getting-started.html) — it will handle ins
 
 ## Getting Started
 
-The dev-stack services run under [Pitchfork](https://pitchfork.jdx.dev/): one
-command starts PostgreSQL, Mailpit, the migrations, the seed and the dev server,
-in dependency order and in the background. Safe to rerun.
+The dev-stack services run under [Pitchfork](https://pitchfork.jdx.dev/): one command starts PostgreSQL, Mailpit, the migrations, the seed and the dev server, in dependency order and in the background. Safe to rerun.
 
 ```bash
 $ mise install                # install Node.js, pnpm and Pitchfork via mise
@@ -88,9 +78,7 @@ $ pitchfork logs webapp --tail
 
 Open http://localhost:5173 in your browser.
 
-The dev server also exposes the Svelte DevTools. Open the floating Vite
-DevTools handle in the page, then **Svelte tools**. The first visit asks for a
-one-time code printed by `pitchfork logs webapp`.
+The dev server also exposes the Svelte DevTools. Open the floating Vite DevTools handle in the page, then **Svelte tools**. The first visit asks for a one-time code printed by `pitchfork logs webapp`.
 
 Default user (see [`./sqls/seeds/00002_users.sql`](./sqls/seeds/00002_users.sql)):
 
@@ -121,8 +109,7 @@ $ pitchfork start --force webapp    # restart after a config change
 $ pitchfork stop --local            # stop this project's daemons (PostgreSQL volume preserved)
 ```
 
-To exercise the OIDC login flow, start the Authelia test stack first, then
-restart the webapp so it picks up the `AUTHELIA_*` variables:
+To exercise the OIDC login flow, start the Authelia test stack first, then restart the webapp so it picks up the `AUTHELIA_*` variables:
 
 ```bash
 $ pitchfork start authelia            # optional OIDC provider (authelia-test-env/)
@@ -130,8 +117,7 @@ $ pitchfork start --force webapp      # start, or restart if already running
 $ reload                              # load AUTHELIA_* into the current shell
 ```
 
-The webapp daemon picks up `AUTHELIA_*` automatically (pitchfork runs it through
-`mise x`); `reload` is only needed for your current shell.
+The webapp daemon picks up `AUTHELIA_*` automatically (pitchfork runs it through `mise x`); `reload` is only needed for your current shell.
 
 ### Other commands
 
@@ -150,9 +136,7 @@ $ mise run teardown           # stop the daemons, remove containers and volumes 
 
 ### Accessing test emails
 
-Mailpit captures all emails sent by the application (SMTP on `127.0.0.1:1025`).
-The `mailpit` daemon is published by the Pitchfork proxy: run
-`pitchfork proxy status` to get its URL, `https://mailpit.<project>.<proxy-tld>`.
+Mailpit captures all emails sent by the application (SMTP on `127.0.0.1:1025`). The `mailpit` daemon is published by the Pitchfork proxy: run `pitchfork proxy status` to get its URL, `https://mailpit.<project>.<proxy-tld>`.
 
 ### Sending a test email
 
@@ -160,8 +144,7 @@ The `mailpit` daemon is published by the Pitchfork proxy: run
 $ mise run send-test-mail
 ```
 
-This sends an email to the address configured in `TEST_EMAIL_TO`
-(`john.doe@example.com` by default). Open the Mailpit web UI (see above) to view it.
+This sends an email to the address configured in `TEST_EMAIL_TO` (`john.doe@example.com` by default). Open the Mailpit web UI (see above) to view it.
 
 ## Authentication
 
@@ -196,26 +179,14 @@ $ curl -s -X POST -H "Authorization: Bearer ${MY_APP_ADMIN_TOKEN}" \
 
 ### Provisioning users idempotently (DevOps / GitOps)
 
-The admin API exposes two idempotent operations that let a DevOps / GitOps
-workflow reconcile the set of users with a declared desired state:
+The admin API exposes two idempotent operations that let a DevOps / GitOps workflow reconcile the set of users with a declared desired state:
 
-- `PUT /api/v1/admin/users` — upsert a single user by `email` (create if absent,
-  fully replace otherwise, `200` either way).
-- `PUT /api/v1/admin/users/sync` — create/update/delete several users in one
-  atomic transaction. Body: `{ "upsert": [...], "delete": [{ "email" }] }`.
-  Deleting a non-existent email is a no-op. Response: `{ created, updated,
-deleted, tokens, raw_tokens, users }`.
+- `PUT /api/v1/admin/users` — upsert a single user by `email` (create if absent, fully replace otherwise, `200` either way).
+- `PUT /api/v1/admin/users/sync` — create/update/delete several users in one atomic transaction. Body: `{ "upsert": [...], "delete": [{ "email" }] }`. Deleting a non-existent email is a no-op. Response: `{ created, updated, deleted, tokens, raw_tokens, users }`.
 
-The workflow is declarative: a configuration file (your GitOps source of truth)
-declares the desired users, and a runner applies it to the instance. Because the
-operations are idempotent, re-applying the same payload leaves the final state
-stable and returns no error — so it is safe to run repeatedly, in any order, and
-from a CI/CD pipeline or a reconciliation loop, not just interactively.
+The workflow is declarative: a configuration file (your GitOps source of truth) declares the desired users, and a runner applies it to the instance. Because the operations are idempotent, re-applying the same payload leaves the final state stable and returns no error — so it is safe to run repeatedly, in any order, and from a CI/CD pipeline or a reconciliation loop, not just interactively.
 
-A ready-to-use example payload lives in
-[`api-payloads-examples/users-sync.json`](./api-payloads-examples/users-sync.json).
-Run it with the `sync-users` mise task (dev server on http://localhost:5173 and
-`MY_APP_ADMIN_TOKEN` set):
+A ready-to-use example payload lives in [`api-payloads-examples/users-sync.json`](./api-payloads-examples/users-sync.json). Run it with the `sync-users` mise task (dev server on http://localhost:5173 and `MY_APP_ADMIN_TOKEN` set):
 
 ```bash
 $ mise run sync-users
@@ -230,13 +201,9 @@ $ curl -fsS -X PUT -H "Authorization: Bearer ${MY_APP_ADMIN_TOKEN}" \
     http://localhost:5173/api/v1/admin/users/sync | jq
 ```
 
-The first apply reports `created: 2`; editing `display_name` in the file and
-re-applying reports `updated: 2`; moving an existing email into `delete` reports
-`deleted: 1`. Re-applying the same payload is idempotent — the resulting state
-is stable.
+The first apply reports `created: 2`; editing `display_name` in the file and re-applying reports `updated: 2`; moving an existing email into `delete` reports `deleted: 1`. Re-applying the same payload is idempotent — the resulting state is stable.
 
-Each `upsert` item can also declare its API tokens, so user creation and token
-provisioning happen in the same atomic request:
+Each `upsert` item can also declare its API tokens, so user creation and token provisioning happen in the same atomic request:
 
 ```json
 {
@@ -253,14 +220,7 @@ provisioning happen in the same atomic request:
 }
 ```
 
-A token declaration with an explicit `token` sets its value; re-applying the same
-value is a no-op. A declaration without `token` creates the token with a
-generated value and returns it once in `data.raw_tokens`. Tokens are matched by
-name, unique per user, and are reconciled rather than fully replaced: removing a
-declaration does not delete the token, so use `tokens.delete` to prune it. The
-API stores only the SHA-256 hash. See the
-[Helm chart README](./helm/my-app/README.md#managing-api-tokens-in-the-same-payload)
-for the full semantics, including rotation and expiration.
+A token declaration with an explicit `token` sets its value; re-applying the same value is a no-op. A declaration without `token` creates the token with a generated value and returns it once in `data.raw_tokens`. Tokens are matched by name, unique per user, and are reconciled rather than fully replaced: removing a declaration does not delete the token, so use `tokens.delete` to prune it. The API stores only the SHA-256 hash. See the [Helm chart README](./helm/my-app/README.md#managing-api-tokens-in-the-same-payload) for the full semantics, including rotation and expiration.
 
 Single-user upsert, e.g. create or update `john.doe@example.com`:
 
@@ -273,40 +233,26 @@ $ curl -s -X PUT -H "Authorization: Bearer ${MY_APP_ADMIN_TOKEN}" \
 
 ### Session flow
 
-Users authenticate via the web UI at `/login`. Sessions are stored in PostgreSQL with
-rolling expiration (30 days, refreshed when more than 50% elapsed).
+Users authenticate via the web UI at `/login`. Sessions are stored in PostgreSQL with rolling expiration (30 days, refreshed when more than 50% elapsed).
 
 ### Signup
 
-Public signup is closed by default. The `/signup` page shows a message and the
-"Create account" links are hidden. Set `SIGNUP_ENABLED=true` to open it.
+Public signup is closed by default. The `/signup` page shows a message and the "Create account" links are hidden. Set `SIGNUP_ENABLED=true` to open it.
 
-Local development enables signup through `.envrc`, which mise and direnv load.
-The Helm chart exposes `signup.enabled`, which defaults to `false`.
+Local development enables signup through `.envrc`, which mise and direnv load. The Helm chart exposes `signup.enabled`, which defaults to `false`.
 
-When signup is closed, you can create accounts with the admin API
-(`PUT /api/v1/admin/users`, see [Creating a user via REST API](#creating-a-user-via-rest-api))
-or the `pnpm add-user` CLI.
+When signup is closed, you can create accounts with the admin API (`PUT /api/v1/admin/users`, see [Creating a user via REST API](#creating-a-user-via-rest-api)) or the `pnpm add-user` CLI.
 
 ### Login rate limiting
 
-Sign-in attempts (password and magic link) are recorded in the `login_attempts` table.
-Repeated failures are throttled per client IP and per email: once the threshold is
-reached within a sliding window, further attempts on the `/login` page are rejected
-with a `429` until the window slides. A successful password sign-in clears the recorded
-attempts for that IP and email.
+Sign-in attempts (password and magic link) are recorded in the `login_attempts` table. Repeated failures are throttled per client IP and per email: once the threshold is reached within a sliding window, further attempts on the `/login` page are rejected with a `429` until the window slides. A successful password sign-in clears the recorded attempts for that IP and email.
 
 Two environment variables tune the behavior:
 
 - `LOGIN_MAX_ATTEMPTS` — failed attempts allowed before throttling (default `5`)
 - `LOGIN_WINDOW_MS` — sliding window in milliseconds (default `900000`, i.e. 15 minutes)
 
-When the application runs behind a reverse proxy (Caddy, an ingress, …), adapter-node
-must be told which header carries the real client IP, otherwise every request appears
-to come from the proxy and a single IP throttle would lock out all users. Set
-`ADDRESS_HEADER=x-forwarded-for` (the proxy must append `X-Forwarded-For`; Caddy and
-common ingresses do this by default). This is already configured in
-`deployment-playground/compose.yml` and the Helm chart.
+When the application runs behind a reverse proxy (Caddy, an ingress, …), adapter-node must be told which header carries the real client IP, otherwise every request appears to come from the proxy and a single IP throttle would lock out all users. Set `ADDRESS_HEADER=x-forwarded-for` (the proxy must append `X-Forwarded-For`; Caddy and common ingresses do this by default). This is already configured in `deployment-playground/compose.yml` and the Helm chart.
 
 ### API tokens
 
@@ -316,10 +262,7 @@ Generate tokens from the web UI at `/my/tokens` or via CLI:
 $ pnpm create-api-token --email=user@example.com --name="CI/CD deploy" --expires-in-days=90
 ```
 
-Pass `--expires-in-days` (or fill the expiration field in the UI) to make a
-token expire; omit it for a token that never expires. Tokens are SHA-256
-hashed before storage — the raw value is shown only once at creation. Expired
-tokens are rejected during authentication but remain listed and revocable.
+Pass `--expires-in-days` (or fill the expiration field in the UI) to make a token expire; omit it for a token that never expires. Tokens are SHA-256 hashed before storage — the raw value is shown only once at creation. Expired tokens are rejected during authentication but remain listed and revocable.
 
 ```bash
 $ curl -H "Authorization: Bearer <token>" https://your-app.example.com/api/v1/contacts
@@ -327,20 +270,13 @@ $ curl -H "Authorization: Bearer <token>" https://your-app.example.com/api/v1/co
 
 ### Password reset
 
-Users can reset their password via `/reset-password`. A time-limited token
-(30 minutes) is generated and stored in the database. The token is presented via
-query parameter to `/change-password`.
+Users can reset their password via `/reset-password`. A time-limited token (30 minutes) is generated and stored in the database. The token is presented via query parameter to `/change-password`.
 
-Reset links, like magic-login links and the OIDC callback URL, are built from
-`MY_APP_ORIGIN`. The variable is unset in local development, where the origin
-defaults to `http://localhost:5173`; export it when the dev server runs on
-another port.
+Reset links, like magic-login links and the OIDC callback URL, are built from `MY_APP_ORIGIN`. The variable is unset in local development, where the origin defaults to `http://localhost:5173`; export it when the dev server runs on another port.
 
 ### OpenID Connect
 
-Authentication via an external OIDC provider (like [Authelia](https://www.authelia.com/))
-implemented with native `fetch` and `node:crypto` (authorization code flow with
-PKCE S256).
+Authentication via an external OIDC provider (like [Authelia](https://www.authelia.com/)) implemented with native `fetch` and `node:crypto` (authorization code flow with PKCE S256).
 
 Create a user linked to an OIDC identity:
 
@@ -352,15 +288,11 @@ $ pnpm add-user \
     --oidc-subject=username
 ```
 
-On the login page, click **Sign in with Authelia** to authenticate
-via the external OIDC provider. A local test environment is available
-in [`authelia-test-env/`](./authelia-test-env/).
+On the login page, click **Sign in with Authelia** to authenticate via the external OIDC provider. A local test environment is available in [`authelia-test-env/`](./authelia-test-env/).
 
 ### API documentation
 
-An interactive API reference is available at [`/api/reference`](/api/reference),
-powered by [Scalar](https://scalar.com/). It reads the OpenAPI 3.0 spec served
-at `/api/v1/openapi.json`.
+An interactive API reference is available at [`/api/reference`](/api/reference), powered by [Scalar](https://scalar.com/). It reads the OpenAPI 3.0 spec served at `/api/v1/openapi.json`.
 
 ```bash
 $ curl http://localhost:5173/api/v1/openapi.json
@@ -382,12 +314,9 @@ API endpoints accept both session cookies and `Authorization: Bearer <token>` he
 | `PATCH`  | `/api/v1/contacts/:nanoid/` | Update a contact (partial)                             |
 | `DELETE` | `/api/v1/contacts/:nanoid/` | Delete a contact                                       |
 
-`PATCH` accepts a partial body. A field that is present must be a non-empty
-string; `null` is rejected.
+`PATCH` accepts a partial body. A field that is present must be a non-empty string; `null` is rejected.
 
-These endpoints are an example of a public API. The application's own pages do
-not consume them: the contacts page reads its data through the
-`get_contacts_page_data` stored function.
+These endpoints are an example of a public API. The application's own pages do not consume them: the contacts page reads its data through the `get_contacts_page_data` stored function.
 
 ```bash
 $ curl -H "Authorization: Bearer <token>" http://localhost:5173/api/v1/contacts/
@@ -421,10 +350,7 @@ The [`deployment-playground/`](./deployment-playground/) directory contains a lo
 
 ## Local monitoring stack (VictoriaMetrics + Grafana)
 
-[`victoriametrics-grafana-test-dev/`](./victoriametrics-grafana-test-dev/)
-contains a Podman Compose stack to test the metrics locally: VictoriaMetrics
-scrapes `/-/metrics` and Grafana shows the result through provisioned dashboards
-(the same ones the Helm chart ships).
+[`victoriametrics-grafana-test-dev/`](./victoriametrics-grafana-test-dev/) contains a Podman Compose stack to test the metrics locally: VictoriaMetrics scrapes `/-/metrics` and Grafana shows the result through provisioned dashboards (the same ones the Helm chart ships).
 
 ```bash
 $ pitchfork start grafana     # VictoriaMetrics + Grafana
@@ -432,8 +358,7 @@ $ pitchfork start grafana     # VictoriaMetrics + Grafana
 
 Go to grafana: <http://localhost:3001> — `admin` / `admin123`
 
-Everything else (scrape jobs, dashboards, teardown) is in
-[`./victoriametrics-grafana-test-dev/README.md`](./victoriametrics-grafana-test-dev/).
+Everything else (scrape jobs, dashboards, teardown) is in [`./victoriametrics-grafana-test-dev/README.md`](./victoriametrics-grafana-test-dev/).
 
 ## Build and push container image
 
@@ -450,9 +375,7 @@ $ mise run ci-build-push-image            # on the current branch
 $ mise run ci-build-push-image main       # on a specific ref
 ```
 
-This runs the `build-push-image.yml` workflow through `gh workflow run`. The workflow
-requires a `GHCR_PAT` secret (a PAT with `write:packages`) and a `GHCR_USERNAME`
-variable to be set in the repository settings.
+This runs the `build-push-image.yml` workflow through `gh workflow run`. The workflow requires a `GHCR_PAT` secret (a PAT with `write:packages`) and a `GHCR_USERNAME` variable to be set in the repository settings.
 
 ## Publish Helm chart
 
@@ -469,13 +392,11 @@ The chart is published at `oci://ghcr.io/stephane-klein/charts/my-app`.
 
 ### Secret detection with betterleaks
 
-[Betterleaks](https://github.com/betterleaks/betterleaks) scans for secrets before
-they reach the remote repository.
+[Betterleaks](https://github.com/betterleaks/betterleaks) scans for secrets before they reach the remote repository.
 
 - **`git commit`** — the `git-hooks/pre-commit` hook checks staged files.
 
-Configuration is in `.betterleaks.toml` for local scans and in
-`.betterleaks-image.toml` for the container image scan.
+Configuration is in `.betterleaks.toml` for local scans and in `.betterleaks-image.toml` for the container image scan.
 
 **One-time setup after clone:**
 

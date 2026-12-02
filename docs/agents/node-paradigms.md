@@ -1,17 +1,12 @@
 # Node.js paradigms in practice
 
-The rules live in [`AGENTS.md`](../../AGENTS.md#nodejs-paradigms). This document
-shows how to apply them in this repository, lists the approved exceptions, and
-gives the review questions. It does not restate the rules.
+The rules live in [`AGENTS.md`](../../AGENTS.md#nodejs-paradigms). This document shows how to apply them in this repository, lists the approved exceptions, and gives the review questions. It does not restate the rules.
 
 ## Scope
 
-The rules cover `.js` files, the scripts under `src/` and `scripts/`, the tests
-under `test/`, and the `<script>` blocks of `.svelte` components.
+The rules cover `.js` files, the scripts under `src/` and `scripts/`, the tests under `test/`, and the `<script>` blocks of `.svelte` components.
 
-In a Svelte component, rune declarations keep the documented Svelte form:
-`let { data } = $props();`, `let count = $state(0);`. The computation around
-them is not exempt.
+In a Svelte component, rune declarations keep the documented Svelte form: `let { data } = $props();`, `let count = $state(0);`. The computation around them is not exempt.
 
 ## Building a value
 
@@ -73,8 +68,7 @@ const created = plans.filter((plan) => plan.action === "created").length;
 const updated = plans.filter((plan) => plan.action === "updated").length;
 ```
 
-The same rule covers a summary object. Build the counts from the plan arrays
-instead of incrementing one field at a time.
+The same rule covers a summary object. Build the counts from the plan arrays instead of incrementing one field at a time.
 
 ## Binding a name
 
@@ -93,12 +87,9 @@ After:
 return getMonths().map((month) => month.label);
 ```
 
-Keep the binding when the value is used twice, when the name explains a step
-that the expression does not, or when inlining would make the surrounding
-expression hard to read.
+Keep the binding when the value is used twice, when the name explains a step that the expression does not, or when inlining would make the surrounding expression hard to read.
 
-A binding used once whose name only restates the call is inlined, including an
-`await` expression inside a template interpolation.
+A binding used once whose name only restates the call is inlined, including an `await` expression inside a template interpolation.
 
 Before:
 
@@ -120,8 +111,7 @@ const [user] = await sql`
 `;
 ```
 
-JavaScript evaluates the interpolation before the tag function runs, so the
-database still receives one statement.
+JavaScript evaluates the interpolation before the tag function runs, so the database still receives one statement.
 
 ## Inlining and extracting
 
@@ -140,8 +130,7 @@ After:
 const id = generateId();
 ```
 
-Extract a function when it is called from more than one place, when it names a
-domain step (`planApiTokenChange`), or when a test needs the seam.
+Extract a function when it is called from more than one place, when it names a domain step (`planApiTokenChange`), or when a test needs the seam.
 
 ## Callback arguments
 
@@ -163,8 +152,7 @@ values.filter((value) => Boolean(value));
 
 ## Deciding and writing
 
-A function that validates, hashes, writes and counts in one block cannot be
-tested without a database, and its counters force mutable state.
+A function that validates, hashes, writes and counts in one block cannot be tested without a database, and its counters force mutable state.
 
 `planApiTokenChange()` in `src/lib/server/api-token-sync.js` shows the shape:
 
@@ -176,20 +164,14 @@ For a new importer or a batch endpoint, follow the same split:
 
 1. normalize the input and hash what must be hashed, before the transaction;
 2. plan the changes from the rows already loaded;
-3. apply the plan inside `sql.begin()` with one set-based statement per write
-   category, sent as an ordered `tx.batch`;
+3. apply the plan inside `sql.begin()` with one set-based statement per write category, sent as an ordered `tx.batch`;
 4. derive the summary from the plan, not from counters.
 
-`src/routes/(api)/api/v1/admin/users/sync/+server.js` is the case study.
-`planUserSync()` decides every write, `applyUserSync()` sends the six write
-categories as one `tx.batch`, and the order in the batch is the contract: user
-rows exist before their tokens are written, and the deletes run last.
+`src/routes/(api)/api/v1/admin/users/sync/+server.js` is the case study. `planUserSync()` decides every write, `applyUserSync()` sends the six write categories as one `tx.batch`, and the order in the batch is the contract: user rows exist before their tokens are written, and the deletes run last.
 
 ## SQL layout
 
-Prettier formats the JavaScript around a tagged template, not the SQL inside it.
-Write a multi-column list vertically, so the reader can compare it with the
-table definition.
+Prettier formats the JavaScript around a tagged template, not the SQL inside it. Write a multi-column list vertically, so the reader can compare it with the table definition.
 
 Before:
 
@@ -227,50 +209,35 @@ await sql`
 `;
 ```
 
-The rule covers the target column list, the `SELECT` list, the `SET`
-assignments, and the `jsonb_to_recordset` column definitions. A list with one
-column stays on one line. `tx` tagged templates follow the same layout.
+The rule covers the target column list, the `SELECT` list, the `SET` assignments, and the `jsonb_to_recordset` column definitions. A list with one column stays on one line. `tx` tagged templates follow the same layout.
 
 ## Approved exceptions
 
-The source code of this project does not strictly follow these rules. This
-section lists the exceptions and the reason for each one. Do not try to fix
-them.
+The source code of this project does not strictly follow these rules. This section lists the exceptions and the reason for each one. Do not try to fix them.
 
 ### Exceptions to rule 1 — Compose instead of looping
 
-- **Long-running loop** — `src/lib/server/jobs/worker.js` (`runLoop`). The
-  worker reads an unbounded stream of jobs and exits on shutdown.
+- **Long-running loop** — `src/lib/server/jobs/worker.js` (`runLoop`). The worker reads an unbounded stream of jobs and exits on shutdown.
 
 ### Exceptions to rule 2 — Do not mutate
 
-- **Stream read** — `src/add-user.js` (`chunks.push` on `process.stdin`). The
-  stream gives chunks one at a time, so `map` cannot build the array.
-- **Registry** — `src/lib/server/lifecycle.js` (`onShutdown`). The callback
-  list is the state.
-- **Module cache** — `src/lib/server/oidc.js` (`endpointsCache`). The cache is
-  the point.
-- **Rune declaration** — `.svelte` files. The Svelte documentation uses `let`
-  for a rune.
-- **URL builder** — `src/lib/server/oidc.js` (`URL`, `URLSearchParams`). Both
-  objects change themselves, and the API has no other way.
+- **Stream read** — `src/add-user.js` (`chunks.push` on `process.stdin`). The stream gives chunks one at a time, so `map` cannot build the array.
+- **Registry** — `src/lib/server/lifecycle.js` (`onShutdown`). The callback list is the state.
+- **Module cache** — `src/lib/server/oidc.js` (`endpointsCache`). The cache is the point.
+- **Rune declaration** — `.svelte` files. The Svelte documentation uses `let` for a rune.
+- **URL builder** — `src/lib/server/oidc.js` (`URL`, `URLSearchParams`). Both objects change themselves, and the API has no other way.
 
 ## Review questions
 
-- Does a loop build a new value? Then it is a `map`, `filter`, `reduce` or
-  `flatMap`.
-- Does a loop keep an accumulator, a counter or an `++`? Can `map`, `flatMap` or
-  `filter().length` produce the same value?
-- Does a binding only shorten the next line, or restate a single call? Inline it,
-  including an `await` expression in a template interpolation.
+- Does a loop build a new value? Then it is a `map`, `filter`, `reduce` or `flatMap`.
+- Does a loop keep an accumulator, a counter or an `++`? Can `map`, `flatMap` or `filter().length` produce the same value?
+- Does a binding only shorten the next line, or restate a single call? Inline it, including an `await` expression in a template interpolation.
 - Is a callback passed as a bare identifier? Name its argument.
 - Does a function decide and write? Extract the decision.
-- Is a multi-column SQL list packed onto one line? Put each column on its own
-  line.
+- Is a multi-column SQL list packed onto one line? Put each column on its own line.
 - Does the construct appear in the exceptions list? Leave it alone.
 - Did the behavior change? For a refactor, no.
 
 ## Definition of done
 
-`pnpm check` and `pnpm test` pass. For a refactor, the diff changes no observable
-behavior: same SQL, same status codes, same error messages.
+`pnpm check` and `pnpm test` pass. For a refactor, the diff changes no observable behavior: same SQL, same status codes, same error messages.

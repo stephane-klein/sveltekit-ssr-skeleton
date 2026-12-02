@@ -2,15 +2,9 @@
 
 ## Purpose
 
-The application runs asynchronous jobs and recurring cron tasks without Redis or
-another service. The queue is the `jobs` table; the cron state is the
-`scheduled_tasks` table. Both live in the application PostgreSQL schema. The
-rationale is in [ADR 005](../decisions/2026-11_005-postgresql-job-queue.md).
+The application runs asynchronous jobs and recurring cron tasks without Redis or another service. The queue is the `jobs` table; the cron state is the `scheduled_tasks` table. Both live in the application PostgreSQL schema. The rationale is in [ADR 005](../decisions/2026-11_005-postgresql-job-queue.md).
 
-The queue implementation is deliberately small: one worker processes one job at a
-time, and the job kinds and schedules are declared in code. For now, there is no
-REST endpoint for jobs or schedules, no dashboard, no dead-letter queue, no
-priority, and no pub/sub.
+The queue implementation is deliberately small: one worker processes one job at a time, and the job kinds and schedules are declared in code. For now, there is no REST endpoint for jobs or schedules, no dashboard, no dead-letter queue, no priority, and no pub/sub.
 
 ## Files
 
@@ -29,111 +23,61 @@ priority, and no pub/sub.
 
 ## Tables and states
 
-`jobs` holds one row per job. The table, its columns and the notification trigger
-are documented with `COMMENT ON` in
-[`sqls/migrations/00013_jobs.sql`](../../sqls/migrations/00013_jobs.sql).
+`jobs` holds one row per job. The table, its columns and the notification trigger are documented with `COMMENT ON` in [`sqls/migrations/00013_jobs.sql`](../../sqls/migrations/00013_jobs.sql).
 
-The schema enforces the lock invariant: a `running` row has both `locked_at` and
-`locked_by`; every other state has both null. The worker identifier is generated
-once per worker process by `createWorkerId()` in
-`src/lib/server/jobs/worker.js`; it is not a database object. The hostname and
-PID help an operator find the process, and the random suffix separates two
-workers that reuse the same PID.
+The schema enforces the lock invariant: a `running` row has both `locked_at` and `locked_by`; every other state has both null. The worker identifier is generated once per worker process by `createWorkerId()` in `src/lib/server/jobs/worker.js`; it is not a database object. The hostname and PID help an operator find the process, and the random suffix separates two workers that reuse the same PID.
 
-`scheduled_tasks` holds one row per cron schedule: `name`, `kind`, `cron`,
-`timezone`, `payload`, `next_run_at`, `last_occurrence_at`, and `created_at`.
-`next_run_at` is the compare-and-swap key for the next occurrence.
+`scheduled_tasks` holds one row per cron schedule: `name`, `kind`, `cron`, `timezone`, `payload`, `next_run_at`, `last_occurrence_at`, and `created_at`. `next_run_at` is the compare-and-swap key for the next occurrence.
 
 ## Job lifecycle
 
-1. The server code calls `enqueueJob`, which inserts a row into `jobs` with
-   `state = 'pending'`. The `AFTER INSERT` trigger sends
-   `pg_notify('jobs_ready', '')`.
-2. An idle worker is woken by the notification, or by its five-second poll, and
-   calls `claim_job`.
-3. `claim_job` selects the oldest due pending row with `FOR UPDATE SKIP LOCKED`,
-   sets `state = 'running'`, increments `attempts`, and stores `started_at`,
-   `locked_at`, and the worker identifier.
-4. The worker sends a heartbeat every 30 seconds. `heartbeat_job` returns false
-   when the claim is lost; the worker then aborts the handler.
-5. On success, `complete_job` stores the result and sets `succeeded`. On failure,
-   `fail_job` sets `pending` with a backoff delay, or `failed` when `attempts >=
-max_attempts`.
-6. `requeue_expired_jobs` runs at worker start and every minute. It releases rows
-   whose heartbeat is older than the lock timeout.
+1. The server code calls `enqueueJob`, which inserts a row into `jobs` with `state = 'pending'`. The `AFTER INSERT` trigger sends `pg_notify('jobs_ready', '')`.
+2. An idle worker is woken by the notification, or by its five-second poll, and calls `claim_job`.
+3. `claim_job` selects the oldest due pending row with `FOR UPDATE SKIP LOCKED`, sets `state = 'running'`, increments `attempts`, and stores `started_at`, `locked_at`, and the worker identifier.
+4. The worker sends a heartbeat every 30 seconds. `heartbeat_job` returns false when the claim is lost; the worker then aborts the handler.
+5. On success, `complete_job` stores the result and sets `succeeded`. On failure, `fail_job` sets `pending` with a backoff delay, or `failed` when `attempts >= max_attempts`.
+6. `requeue_expired_jobs` runs at worker start and every minute. It releases rows whose heartbeat is older than the lock timeout.
 
-`fail_job` receives the retry time from `nextRetryAt`: 30 seconds after the first
-failure, then 60, 120, and so on, capped at one hour.
+`fail_job` receives the retry time from `nextRetryAt`: 30 seconds after the first failure, then 60, 120, and so on, capped at one hour.
 
 ## What a killed worker means
 
-When a worker is killed, its running row keeps `state = 'running'` and its last
-heartbeat. No other worker can claim it while it is running.
+When a worker is killed, its running row keeps `state = 'running'` and its last heartbeat. No other worker can claim it while it is running.
 
-After the lock timeout, which is two minutes by default, `requeue_expired_jobs`
-moves the row back to `pending`, or to `failed` when attempts are exhausted. A
-later worker claims it and runs the handler again.
+After the lock timeout, which is two minutes by default, `requeue_expired_jobs` moves the row back to `pending`, or to `failed` when attempts are exhausted. A later worker claims it and runs the handler again.
 
-A job can therefore run more than once after a crash, a lost heartbeat, or a
-network partition. Every handler must be idempotent. For an external effect,
-write a stable key or check the result before repeating the action. The
-`demo.wait` handler only sleeps and is safe; a real import or mail handler must
-carry its own idempotency.
+A job can therefore run more than once after a crash, a lost heartbeat, or a network partition. Every handler must be idempotent. For an external effect, write a stable key or check the result before repeating the action. The `demo.wait` handler only sleeps and is safe; a real import or mail handler must carry its own idempotency.
 
-The process web shutdown is bounded by `src/lib/server/lifecycle.js`. A job that
-does not finish within that bound is left `running` and is replayed after the
-lock timeout.
+The process web shutdown is bounded by `src/lib/server/lifecycle.js`. A job that does not finish within that bound is left `running` and is replayed after the lock timeout.
 
 ## Cron
 
-`SCHEDULES` in `src/lib/server/jobs/schedules.js` declares the schedules. At
-worker start, `syncSchedules` calls `register_scheduled_task` for each entry and
-`delete_scheduled_tasks_except` for the names that disappeared. The SQL function
-preserves `next_run_at` when the cron expression and the timezone did not change.
+`SCHEDULES` in `src/lib/server/jobs/schedules.js` declares the schedules. At worker start, `syncSchedules` calls `register_scheduled_task` for each entry and `delete_scheduled_tasks_except` for the names that disappeared. The SQL function preserves `next_run_at` when the cron expression and the timezone did not change.
 
-Every 30 seconds, the scheduler reads the rows whose `next_run_at` is due, uses
-`nextScheduledRun` (croner) to compute the next occurrence, and calls
-`enqueue_due_scheduled_task`. That function compares the expected `next_run_at`,
-advances the row and inserts the job in one statement. Two workers therefore
-cannot enqueue the same occurrence.
+Every 30 seconds, the scheduler reads the rows whose `next_run_at` is due, uses `nextScheduledRun` (croner) to compute the next occurrence, and calls `enqueue_due_scheduled_task`. That function compares the expected `next_run_at`, advances the row and inserts the job in one statement. Two workers therefore cannot enqueue the same occurrence.
 
-A schedule that was due while no worker was running is caught up once: the first
-missed occurrence is enqueued, then the schedule advances to the next occurrence
-after the current time. Occurrences after the first missed one are skipped.
+A schedule that was due while no worker was running is caught up once: the first missed occurrence is enqueued, then the schedule advances to the next occurrence after the current time. Occurrences after the first missed one are skipped.
 
 ## Worker modes
 
-The web process starts no worker by default. `node build/index.js` serves pages
-and HTTP requests only.
+The web process starts no worker by default. `node build/index.js` serves pages and HTTP requests only.
 
-- **Separate container (nominal).** `entrypoint.sh worker` runs `src/migrate.js`
-  then `src/worker.js`. The image is the same as the web application.
-- **In-process (opt-in).** `MY_APP_WORKER_MODE=in-process` makes
-  `src/hooks.server.js` start the same worker module inside the web process.
-- **Development.** `pnpm worker` runs the separate entry point, and
-  `pitchfork.toml` declares a `worker` daemon that depends on `migrate`.
+- **Separate container (nominal).** `entrypoint.sh worker` runs `src/migrate.js` then `src/worker.js`. The image is the same as the web application.
+- **In-process (opt-in).** `MY_APP_WORKER_MODE=in-process` makes `src/hooks.server.js` start the same worker module inside the web process.
+- **Development.** `pnpm worker` runs the separate entry point, and `pitchfork.toml` declares a `worker` daemon that depends on `migrate`.
 
-The same `startJobWorker` function is used in both modes. A worker processes one
-job at a time; concurrency comes from running more than one worker.
+The same `startJobWorker` function is used in both modes. A worker processes one job at a time; concurrency comes from running more than one worker.
 
 ## Demo page
 
-`/jobs-demo` is a private page that starts a 30-second `demo.process` job and
-lists the latest jobs. The table comes from a `query.live` remote function that
-yields a new document every second.
+`/jobs-demo` is a private page that starts a 30-second `demo.process` job and lists the latest jobs. The table comes from a `query.live` remote function that yields a new document every second.
 
-- **Stop** calls `stop_job`, which marks the job failed. The handler reads its
-  own row and returns within a second.
-- **Kill worker** calls `simulate_worker_crash`, which ages the lock of a running
-  job and requeues it as a crashed worker would. The old handler cannot complete
-  the new attempt: `complete_job` and `fail_job` check the attempt number.
+- **Stop** calls `stop_job`, which marks the job failed. The handler reads its own row and returns within a second.
+- **Kill worker** calls `simulate_worker_crash`, which ages the lock of a running job and requeues it as a crashed worker would. The old handler cannot complete the new attempt: `complete_job` and `fail_job` check the attempt number.
 
-The progress bar uses `started_at`, which does not move while the job runs. The
-Heartbeat column shows the age of `locked_at`, so a shorter heartbeat is visible.
+The progress bar uses `started_at`, which does not move while the job runs. The Heartbeat column shows the age of `locked_at`, so a shorter heartbeat is visible.
 
-It is scaffolding, not a product screen: remove it once the project has its own
-way to start and inspect jobs. The demo handlers and the `demo.tick` schedule are
-examples for the same reason.
+It is scaffolding, not a product screen: remove it once the project has its own way to start and inspect jobs. The demo handlers and the `demo.tick` schedule are examples for the same reason.
 
 ### Configuration
 
@@ -144,43 +88,27 @@ examples for the same reason.
 | `MY_APP_JOB_LOCK_TIMEOUT_SECONDS` | 120     | Delay before a stopped heartbeat is recovered |
 | `MY_APP_POSTGRES_URL`             | —       | PostgreSQL connection string                  |
 
-The two job timing variables are useful in tests: use `10` and `2` to avoid
-waiting two minutes for a recovery scenario. The development `.envrc` sets `10`
-and `30` for the demo page.
+The two job timing variables are useful in tests: use `10` and `2` to avoid waiting two minutes for a recovery scenario. The development `.envrc` sets `10` and `30` for the demo page.
 
 ## Adding a job kind
 
-1. Add a handler to `JOB_HANDLERS` in `src/lib/server/jobs/handlers.js`. The
-   handler receives `(payload, { job, signal, workerId })` and returns a
-   JSON-serializable value.
+1. Add a handler to `JOB_HANDLERS` in `src/lib/server/jobs/handlers.js`. The handler receives `(payload, { job, signal, workerId })` and returns a JSON-serializable value.
 2. Make the handler idempotent: it can run twice after a crash.
-3. Call `enqueueJob` from the server code that owns the action: a
-   `+page.server.js` action, a `+server.js` handler, or a script. There is no
-   jobs REST endpoint.
+3. Call `enqueueJob` from the server code that owns the action: a `+page.server.js` action, a `+server.js` handler, or a script. There is no jobs REST endpoint.
 
-`JOB_HANDLERS` is the source of truth for the kinds. `enqueueJob` refuses a kind
-whose key is absent. A direct SQL insert can use any kind; the worker marks an
-unknown kind as failed with a clear error.
+`JOB_HANDLERS` is the source of truth for the kinds. `enqueueJob` refuses a kind whose key is absent. A direct SQL insert can use any kind; the worker marks an unknown kind as failed with a clear error.
 
 ## Job uniqueness
 
-Job uniqueness is not implemented for now: nothing prevents two jobs of the same
-kind from running at the same time. It will be added if an application needs it.
+Job uniqueness is not implemented for now: nothing prevents two jobs of the same kind from running at the same time. It will be added if an application needs it.
 
-The method discussed for later is a partial unique index on `jobs (kind)` where
-the state is `pending` or `running`, plus an `enqueueJob` option that ignores a
-duplicate.
+The method discussed for later is a partial unique index on `jobs (kind)` where the state is `pending` or `running`, plus an `enqueueJob` option that ignores a duplicate.
 
 ## Adding a schedule
 
-1. Add an entry to `SCHEDULES` in
-   [`src/lib/server/jobs/schedules.js`](../../src/lib/server/jobs/schedules.js)
-   with `name`, `kind`, `cron`, `timezone`, and `payload`.
-2. The `kind` must have a handler in `JOB_HANDLERS` in
-   [`src/lib/server/jobs/handlers.js`](../../src/lib/server/jobs/handlers.js).
-3. Restart the worker. `syncSchedules` in
-   [`src/lib/server/jobs/worker.js`](../../src/lib/server/jobs/worker.js) upserts
-   the row and computes the first `next_run_at` after the current time.
+1. Add an entry to `SCHEDULES` in [`src/lib/server/jobs/schedules.js`](../../src/lib/server/jobs/schedules.js) with `name`, `kind`, `cron`, `timezone`, and `payload`.
+2. The `kind` must have a handler in `JOB_HANDLERS` in [`src/lib/server/jobs/handlers.js`](../../src/lib/server/jobs/handlers.js).
+3. Restart the worker. `syncSchedules` in [`src/lib/server/jobs/worker.js`](../../src/lib/server/jobs/worker.js) upserts the row and computes the first `next_run_at` after the current time.
 
 ## Inspecting the queue
 
@@ -201,14 +129,10 @@ FROM scheduled_tasks
 ORDER BY name;
 ```
 
-The functions are readable with `\df claim_job`, `\df enqueue_due_scheduled_task`,
-and the tables with `\d jobs` and `\d scheduled_tasks`.
+The functions are readable with `\df claim_job`, `\df enqueue_due_scheduled_task`, and the tables with `\d jobs` and `\d scheduled_tasks`.
 
 ## Testing
 
 - `pnpm test` runs the pure tests: cron next run and retry backoff.
-- `pnpm test:db` runs the database tests against the development PostgreSQL. It
-  requires `MY_APP_POSTGRES_URL`, which mise provides when the project's postgres
-  daemon is running. Each test runs in a transaction that is rolled back.
-- `pnpm migrate` twice confirms that `sqls/functions.sql` is idempotent and
-  silent.
+- `pnpm test:db` runs the database tests against the development PostgreSQL. It requires `MY_APP_POSTGRES_URL`, which mise provides when the project's postgres daemon is running. Each test runs in a transaction that is rolled back.
+- `pnpm migrate` twice confirms that `sqls/functions.sql` is idempotent and silent.

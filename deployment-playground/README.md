@@ -28,8 +28,7 @@ Open your browser on https://app.127.0.0.1.sslip.io
 
 ### Email testing with Mailpit
 
-Mailpit is available at https://mailpit.127.0.0.1.sslip.io — it captures all
-outgoing emails sent by the application (SMTP on `mailpit:1025`).
+Mailpit is available at https://mailpit.127.0.0.1.sslip.io — it captures all outgoing emails sent by the application (SMTP on `mailpit:1025`).
 
 ### OpenID Connect with Authelia
 
@@ -43,8 +42,7 @@ $ curl -k -X POST \
     https://app.127.0.0.1.sslip.io/api/v1/admin/users | jq
 ```
 
-Then open https://app.127.0.0.1.sslip.io and click **Sign in with Authelia**.
-Accept the self-signed certificate warning. Log in with `johndoe` / `testpassword`.
+Then open https://app.127.0.0.1.sslip.io and click **Sign in with Authelia**. Accept the self-signed certificate warning. Log in with `johndoe` / `testpassword`.
 
 ## Tear down
 

@@ -1,0 +1,10 @@
+{
+  "includes": ["**/*.md"],
+  "excludes": ["**/node_modules", "**/build", "**/dist", "**/.svelte-kit", "**/.jj", "project.inlang"],
+  "markdown": {
+    "textWrap": "never",
+    "table.cellPadding": "align",
+    "codeBlock.skipFormat": true
+  },
+  "plugins": ["npm:@dprint/markdown@0.29.1"]
+}
