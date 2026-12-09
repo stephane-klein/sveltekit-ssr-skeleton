@@ -29,7 +29,7 @@ This new skeleton is built on top of [nodejs-pg-playground](https://github.com/s
 
 ## Included Features
 
-- **Authentication** — sessions, API tokens, password reset, magic link login (following [Lucia](https://lucia-auth.com/sessions/overview) security recommendations), with login rate limiting to slow down brute-force attacks, and public signup closed by default (`SIGNUP_ENABLED=true` to open it)
+- **Authentication** — sessions, API tokens, password reset, magic link login (following [Lucia](https://lucia-auth.com/sessions/overview) security recommendations), and an optional 6-digit sign-in code in the same email (`LOGIN_CODE_ENABLED=true` to open it), with login rate limiting to slow down brute-force attacks, and public signup closed by default (`SIGNUP_ENABLED=true` to open it)
 - **OIDC** — external provider authentication (authorization code flow with PKCE)
 - **API documentation** — interactive reference at `/api/reference` powered by [Scalar](https://scalar.com/)
 - **OpenAPI spec** — auto-generated and served at `/api/v1/openapi.json`
@@ -243,9 +243,17 @@ Local development enables signup through `.envrc`, which mise and direnv load. T
 
 When signup is closed, you can create accounts with the admin API (`PUT /api/v1/admin/users`, see [Creating a user via REST API](#creating-a-user-via-rest-api)) or the `pnpm add-user` CLI.
 
+### Sign-in code
+
+When `LOGIN_CODE_ENABLED=true`, the sign-in email also contains a 6-digit code. The user can click the magic link or type the code. The code helps when the email is opened on another device, and when a mail scanner opens the magic link first.
+
+The code expires after 10 minutes. Only the latest code for an account is valid: requesting a new email invalidates the previous code. After 5 wrong attempts, the code is invalidated. The login throttle also counts wrong codes with `login_attempts.action = 'login_code'`.
+
+Local development enables the code through `.envrc`. The Helm chart exposes `loginCode.enabled`, which defaults to `false`.
+
 ### Login rate limiting
 
-Sign-in attempts (password and magic link) are recorded in the `login_attempts` table. Repeated failures are throttled per client IP and per email: once the threshold is reached within a sliding window, further attempts on the `/login` page are rejected with a `429` until the window slides. A successful password sign-in clears the recorded attempts for that IP and email.
+Sign-in attempts (password, magic link and sign-in code) are recorded in the `login_attempts` table. Repeated failures are throttled per client IP and per email: once the threshold is reached within a sliding window, further attempts on the `/login` page are rejected with a `429` until the window slides. A successful password or code sign-in clears the recorded attempts for that IP and email.
 
 Two environment variables tune the behavior:
 

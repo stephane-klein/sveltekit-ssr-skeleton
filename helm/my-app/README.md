@@ -83,6 +83,22 @@ $ helm upgrade --install my-app oci://ghcr.io/stephane-klein/charts/my-app \
     --set signup.enabled=true
 ```
 
+### Sign-in code
+
+When enabled, the sign-in email also contains a 6-digit code. The user can click the magic link or type the code. The code helps when the email is opened on another device, and when a mail scanner opens the magic link first.
+
+The code expires after 10 minutes. After 5 wrong attempts, the code is invalidated. The login throttle also counts wrong codes.
+
+Open it with:
+
+```bash
+$ helm upgrade --install my-app oci://ghcr.io/stephane-klein/charts/my-app \
+    --namespace my-app \
+    --set loginCode.enabled=true
+```
+
+The `loginCode.enabled` value defaults to `false`.
+
 ## Managing users (idempotent GitOps)
 
 After deploying the chart, provision or reconcile the set of users idempotently through the admin API. This is the GitOps pattern: a configuration file declares the desired users, and a runner applies it — create/update/delete in one atomic `PUT /api/v1/admin/users/sync`, re-applicable without error and with a stable final state.

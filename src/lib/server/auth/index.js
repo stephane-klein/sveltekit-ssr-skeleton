@@ -1,7 +1,7 @@
 import { nanoid } from "nanoid";
 import { sql } from "../pg.js";
 
-export { hashPassword, verifyPassword } from "./password.js";
+export { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from "./password.js";
 
 export const SESSION_COOKIE_NAME = "session";
 export const SESSION_EXPIRES_IN_MS = 1000 * 60 * 60 * 24 * 30;
@@ -27,6 +27,20 @@ export async function createSession(userId, expiresInMs = SESSION_EXPIRES_IN_MS)
     await sql`INSERT INTO sessions (id, user_id, expires_at) VALUES (${id}, ${userId}, ${expiresAt})`;
 
     return { id, userId, expiresAt };
+}
+
+// Creates the session and sets both cookies for a user who just proved their
+// identity, either with a password, a magic link or a sign-in code.
+export async function startUserSession(cookies, user) {
+    const session = await createSession(user.id);
+
+    setSessionCookie(cookies, session.id);
+
+    if (user.locale) {
+        cookies.set("locale", user.locale, { path: "/", maxAge: 34560000, sameSite: "lax", httpOnly: false });
+    }
+
+    return session;
 }
 
 export async function getSession(sessionId) {

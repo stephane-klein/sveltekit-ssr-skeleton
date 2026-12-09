@@ -15,11 +15,15 @@ function load(name) {
     return cache.get(name) ?? cache.set(name, yaml.load(raw)).get(name);
 }
 
-export function renderEmail(name, { link, locale }) {
+export function renderEmail(name, { locale, ...vars }) {
     const tpl = load(name);
     const t = tpl[locale] || tpl.en;
+    const text = Object.entries(vars).reduce(
+        (rendered, [key, value]) => rendered.replaceAll(`{{ ${key} }}`, () => String(value)),
+        t.text,
+    );
     return {
         subject: t.subject,
-        text: t.text.replaceAll("{{ link }}", link),
+        text,
     };
 }
