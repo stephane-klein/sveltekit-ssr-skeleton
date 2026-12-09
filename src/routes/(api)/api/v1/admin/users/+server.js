@@ -11,7 +11,7 @@ async function insertUser({ email, displayName, passwordHash, oidcIssuer, oidcSu
         INSERT INTO users (id, email, display_name, password_hash, oidc_issuer, oidc_subject)
         VALUES (${generateId()}, ${email || null}, ${displayName || null}, ${passwordHash},
                 ${oidcIssuer || null}, ${oidcSubject || null})
-        RETURNING id, email, display_name, oidc_issuer, oidc_subject, is_active, invitation_quota, created_at, updated_at
+        RETURNING id, email, display_name, oidc_issuer, oidc_subject, is_active, invitation_quota, is_admin, created_at, updated_at
     `;
     return user;
 }
@@ -24,7 +24,7 @@ async function updateUser({ email, displayName, password, passwordHash, oidcIssu
             oidc_issuer   = ${oidcIssuer || null},
             oidc_subject  = ${oidcSubject || null}
         WHERE email = ${email}
-        RETURNING id, email, display_name, oidc_issuer, oidc_subject, is_active, invitation_quota, created_at, updated_at
+        RETURNING id, email, display_name, oidc_issuer, oidc_subject, is_active, invitation_quota, is_admin, created_at, updated_at
     `;
     return user;
 }
@@ -38,14 +38,14 @@ export async function GET(event) {
 
     const users = cursorParam
         ? await sql`
-              SELECT id, email, display_name, oidc_issuer, oidc_subject, is_active, invitation_quota, created_at, updated_at
+              SELECT id, email, display_name, oidc_issuer, oidc_subject, is_active, invitation_quota, is_admin, created_at, updated_at
               FROM users
               WHERE (created_at, id) > (${JSON.parse(Buffer.from(cursorParam, "base64").toString()).created_at}, ${JSON.parse(Buffer.from(cursorParam, "base64").toString()).id})
               ORDER BY created_at, id
               LIMIT ${pageSize + 1}
           `
         : await sql`
-              SELECT id, email, display_name, oidc_issuer, oidc_subject, is_active, invitation_quota, created_at, updated_at
+              SELECT id, email, display_name, oidc_issuer, oidc_subject, is_active, invitation_quota, is_admin, created_at, updated_at
               FROM users
               ORDER BY created_at, id
               LIMIT ${pageSize + 1}

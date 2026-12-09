@@ -35,6 +35,17 @@
                     {m.nav_invitations()}
                 </a>
             {/if}
+            {#if data.isAdmin}
+                |
+                <a
+                    href="/admin/invitations"
+                    class="text-sm text-gray-500 no-underline hover:text-blue-600 hover:underline"
+                >
+                    {m.nav_moderation()}{#if data.pendingModerationCount > 0}
+                        ({data.pendingModerationCount})
+                    {/if}
+                </a>
+            {/if}
             |
             <a
                 href="/jobs-demo"

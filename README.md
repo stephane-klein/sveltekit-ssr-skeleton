@@ -35,7 +35,7 @@ This new skeleton is built on top of [nodejs-pg-playground](https://github.com/s
   - **Sign-in code** — an optional 6-digit code in the same email (`LOGIN_CODE_ENABLED=true` to open it).
   - **OIDC** — external provider authentication (authorization code flow with PKCE).
 - **Sessions and accounts** — sessions stored in PostgreSQL with a 30-day rolling expiration (following [Lucia](https://lucia-auth.com/sessions/overview) security recommendations), API tokens, password reset, login rate limiting to slow down brute-force attacks, and public signup closed by default (`SIGNUP_ENABLED=true` to open it).
-- **User invitations (optional)** — quota-based invitation links, a private invitation tree, and per-invitation invitation rights; closed by default (`INVITATIONS_ENABLED=true` to open it).
+- **User invitations (optional)** — quota-based invitation links, a private invitation tree, per-invitation invitation rights and an optional admin moderation step; closed by default (`INVITATIONS_ENABLED=true` to open it).
 - **API documentation** — interactive reference at `/api/reference` powered by [Scalar](https://scalar.com/)
 - **OpenAPI spec** — auto-generated and served at `/api/v1/openapi.json`
 - **Idempotent user provisioning (GitOps)** — admin API `PUT /api/v1/admin/users` and `PUT /api/v1/admin/users/sync` to create/update/delete users from a declared desired state, safe to re-apply in CI/CD or a reconciliation loop
@@ -252,13 +252,13 @@ When signup is closed, you can create accounts with the admin API (`PUT /api/v1/
 
 Invitations are off by default. Set `INVITATIONS_ENABLED=true` to open `/invitations` and to accept invitation links. The local `.envrc` and the deployment playground enable them.
 
-Each user has `users.invitation_quota`: `-1` allows an unlimited number of active invitations, `0` forbids invitations, and `N > 0` allows `N` active invitations. An invitation is active while it is pending or accepted. An expired or revoked invitation frees its slot.
+Each user has `users.invitation_quota`: `-1` allows an unlimited number of active invitations, `0` forbids invitations, and `N > 0` allows `N` active invitations. An invitation is active while it is awaiting moderation, pending or accepted. An expired, rejected or revoked invitation frees its slot.
 
 The page is available only to users whose `invitation_quota` is not `0`. Open `/invitations` to create an invitation. The form takes a first name, a last name, an optional email, an optional phone, and the language of the invited account. The phone number is stored for information only; no SMS is sent. The inviter also chooses the invitation rights of the invited person: none, a limited number, or unlimited. The granted number cannot exceed the inviter's own quota. The invitation email uses the chosen language, and the accepted account starts in it. The link is valid for 15 days. When the form has an email, the inviter can send the link by email; the link can also be copied from the page or from the invitations list.
 
 Each card shows the dates of the invitation emails sent; a resend adds another date.
 
-The page lists every invitation with its status (`pending`, `accepted`, `expired`, `revoked`) and shows the private invitation tree: the inviter, the current account, and all descendants. Siblings are never shown.
+The page lists every invitation with its status (`awaiting_moderation`, `pending`, `accepted`, `expired`, `rejected`, `revoked`) and shows the private invitation tree: the inviter, the current account, and all descendants. Siblings are never shown.
 
 The invited person opens the link at `/invitations/accept/<token>`. The page opens in the invitation language. The form has a preferred language field, preset to that language; the chosen language is saved in the new account's preferences. The email comes from the invitation, or the person enters it when the invitation has none. The password is optional: without a password, the person signs in with a magic link sent by email. Accepting an invitation works even when `SIGNUP_ENABLED=false`.
 
@@ -273,6 +273,18 @@ $ pnpm set-invitation-quota --email=user@example.com --quota=0
 The admin API also accepts `invitation_quota` in `PATCH /api/v1/admin/users/{id}` (`-1` means unlimited). The user upsert (`PUT`) and the bulk sync do not change the quota, so a GitOps reconciliation cannot reset it by accident.
 
 When `INVITATIONS_ENABLED` is off, `/invitations` and `/invitations/accept/<token>` return 404. Existing rows and rights remain in the database.
+
+### Invitation moderation
+
+Set `INVITATIONS_MODERATION_ENABLED=true` to make new invitations wait for an administrator. A waiting invitation does not work until it is approved. The link is then valid for 15 days. The waiting invitation must be approved within 15 days of its creation.
+
+The admin opens `/admin/invitations`. The account needs `users.is_admin = true`. Set it with `PATCH /api/v1/admin/users/{id}` and `"is_admin": true`, with `pnpm add-user --admin`, or use the demo seed (Alice).
+
+The approval sends the invitation email when the inviter requested it, then notifies the creator. The queue can also be handled through `GET /api/v1/admin/invitations`, `POST /api/v1/admin/invitations/{id}/approve` and `POST /api/v1/admin/invitations/{id}/reject`.
+
+The inviter can add an optional message to the moderator. It is visible only in the moderation queue and the admin notification email. It never appears in the invitation email, the acceptance page or the inviter's own cards.
+
+Set `MY_APP_ADMIN_EMAIL` to receive an email when a new invitation enters the queue. The value is optional; the admin page still lists the queue.
 
 ### Sign-in code
 

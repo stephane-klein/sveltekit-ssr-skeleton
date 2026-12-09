@@ -113,6 +113,22 @@ $ helm upgrade --install my-app oci://ghcr.io/stephane-klein/charts/my-app \
 
 The `invitations.enabled` value defaults to `false`. Change a user's invitation rights with `PATCH /api/v1/admin/users/{id}` or with `pnpm set-invitation-quota --email=... --quota=unlimited`.
 
+### Invitation moderation
+
+Set `invitationsModeration.enabled=true` to make new invitations wait for an administrator. The admin opens `/admin/invitations`; the account needs `users.is_admin = true`. Set it with `PATCH /api/v1/admin/users/{id}`, with `pnpm add-user --admin`, or with the demo seed.
+
+`invitationsModeration.adminEmail` receives an email when an invitation enters the queue. The approval sends the invitation email when requested and notifies the creator.
+
+```bash
+$ helm upgrade --install my-app oci://ghcr.io/stephane-klein/charts/my-app \
+    --namespace my-app \
+    --set invitations.enabled=true \
+    --set invitationsModeration.enabled=true \
+    --set invitationsModeration.adminEmail=admin@example.com
+```
+
+The `invitationsModeration.enabled` value defaults to `false`, and the email address is empty.
+
 ## Managing users (idempotent GitOps)
 
 After deploying the chart, provision or reconcile the set of users idempotently through the admin API. This is the GitOps pattern: a configuration file declares the desired users, and a runner applies it — create/update/delete in one atomic `PUT /api/v1/admin/users/sync`, re-applicable without error and with a stable final state.
