@@ -32,6 +32,7 @@ services:
       MY_APP_ORIGIN: https://app.127.0.0.1.sslip.io
       SIGNUP_ENABLED: "true"
       LOGIN_CODE_ENABLED: "true"
+      INVITATIONS_ENABLED: "true"
       ADDRESS_HEADER: x-forwarded-for
       AUTHELIA_ISSUER: https://auth.127.0.0.1.sslip.io
       AUTHELIA_CLIENT_ID: my-app

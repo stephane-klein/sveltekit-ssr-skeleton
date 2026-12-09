@@ -51,6 +51,7 @@ export async function getSession(sessionId) {
                u.email,
                u.display_name,
                u.locale,
+               u.invitation_quota,
                u.is_active
         FROM sessions s
         INNER JOIN users u ON u.id = s.user_id
@@ -68,6 +69,7 @@ export async function getSession(sessionId) {
             email: session.email,
             display_name: session.display_name,
             locale: session.locale,
+            invitation_quota: session.invitation_quota,
         },
     };
 }
@@ -113,6 +115,7 @@ export async function authenticateApiToken(raw) {
                u.email,
                u.display_name,
                u.locale,
+               u.invitation_quota,
                u.is_active
         FROM api_tokens t
         INNER JOIN users u ON u.id = t.user_id
@@ -130,6 +133,7 @@ export async function authenticateApiToken(raw) {
             email: token.email,
             display_name: token.display_name,
             locale: token.locale,
+            invitation_quota: token.invitation_quota,
         },
     };
 }

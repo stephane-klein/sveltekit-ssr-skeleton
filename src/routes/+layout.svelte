@@ -1,4 +1,5 @@
 <script>
+    import { page } from "$app/state";
     import { m } from "#lib/paraglide/messages.js";
     import { locales, getLocale, setLocale } from "#lib/paraglide/runtime.js";
     import { localeLabels } from "#lib/shared/locale-labels.js";
@@ -8,6 +9,7 @@
     let { children } = $props();
 
     const localeTitles = { en: "Switch to English", fr: "Passer en français" };
+    const isInvitationAccept = $derived(page.url.pathname.startsWith("/invitations/accept/"));
 </script>
 
 <div class="page-wrap">
@@ -40,23 +42,25 @@
                 </a>
             </nav>
 
-            <nav class="flex text-sm">
-                {#each locales as locale (locale)}
-                    {#if locale === getLocale()}
-                        <strong>{localeLabels[locale]}</strong>
-                    {:else}
-                        <button
-                            onclick={() => setLocale(locale)}
-                            title={localeTitles[locale]}
-                            class="bg-transparent border-none cursor-pointer p-0 font-inherit text-inherit hover:underline"
-                        >
-                            {localeLabels[locale]}
-                        </button>
-                    {/if}
-                    {#if locale !== locales[locales.length - 1]}<span class="ml-0.5"> |</span>
-                    {/if}
-                {/each}
-            </nav>
+            {#if !isInvitationAccept}
+                <nav class="flex text-sm">
+                    {#each locales as locale (locale)}
+                        {#if locale === getLocale()}
+                            <strong>{localeLabels[locale]}</strong>
+                        {:else}
+                            <button
+                                onclick={() => setLocale(locale)}
+                                title={localeTitles[locale]}
+                                class="bg-transparent border-none cursor-pointer p-0 font-inherit text-inherit hover:underline"
+                            >
+                                {localeLabels[locale]}
+                            </button>
+                        {/if}
+                        {#if locale !== locales[locales.length - 1]}<span class="ml-0.5"> |</span>
+                        {/if}
+                    {/each}
+                </nav>
+            {/if}
         </div>
     </footer>
 

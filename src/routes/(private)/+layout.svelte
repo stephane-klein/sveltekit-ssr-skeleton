@@ -1,7 +1,7 @@
 <script>
     import { m } from "#lib/paraglide/messages.js";
 
-    let { children } = $props();
+    let { data, children } = $props();
 </script>
 
 <header class="border-b border-gray-300">
@@ -26,6 +26,15 @@
             >
                 {m.nav_contacts()}
             </a>
+            {#if data.invitationsEnabled && data.canInvite}
+                |
+                <a
+                    href="/invitations"
+                    class="text-sm text-gray-500 no-underline hover:text-blue-600 hover:underline"
+                >
+                    {m.nav_invitations()}
+                </a>
+            {/if}
             |
             <a
                 href="/jobs-demo"

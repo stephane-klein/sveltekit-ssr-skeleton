@@ -99,6 +99,20 @@ $ helm upgrade --install my-app oci://ghcr.io/stephane-klein/charts/my-app \
 
 The `loginCode.enabled` value defaults to `false`.
 
+### Invitations
+
+The invitation page is off by default. Set `invitations.enabled=true` to expose `/invitations` and to accept invitation links. The page appears only for users whose `invitation_quota` is not `0`.
+
+Open it with:
+
+```bash
+$ helm upgrade --install my-app oci://ghcr.io/stephane-klein/charts/my-app \
+    --namespace my-app \
+    --set invitations.enabled=true
+```
+
+The `invitations.enabled` value defaults to `false`. Change a user's invitation rights with `PATCH /api/v1/admin/users/{id}` or with `pnpm set-invitation-quota --email=... --quota=unlimited`.
+
 ## Managing users (idempotent GitOps)
 
 After deploying the chart, provision or reconcile the set of users idempotently through the admin API. This is the GitOps pattern: a configuration file declares the desired users, and a runner applies it — create/update/delete in one atomic `PUT /api/v1/admin/users/sync`, re-applicable without error and with a stable final state.

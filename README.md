@@ -35,6 +35,7 @@ This new skeleton is built on top of [nodejs-pg-playground](https://github.com/s
   - **Sign-in code** — an optional 6-digit code in the same email (`LOGIN_CODE_ENABLED=true` to open it).
   - **OIDC** — external provider authentication (authorization code flow with PKCE).
 - **Sessions and accounts** — sessions stored in PostgreSQL with a 30-day rolling expiration (following [Lucia](https://lucia-auth.com/sessions/overview) security recommendations), API tokens, password reset, login rate limiting to slow down brute-force attacks, and public signup closed by default (`SIGNUP_ENABLED=true` to open it).
+- **User invitations (optional)** — quota-based invitation links, a private invitation tree, and per-invitation invitation rights; closed by default (`INVITATIONS_ENABLED=true` to open it).
 - **API documentation** — interactive reference at `/api/reference` powered by [Scalar](https://scalar.com/)
 - **OpenAPI spec** — auto-generated and served at `/api/v1/openapi.json`
 - **Idempotent user provisioning (GitOps)** — admin API `PUT /api/v1/admin/users` and `PUT /api/v1/admin/users/sync` to create/update/delete users from a declared desired state, safe to re-apply in CI/CD or a reconciliation loop
@@ -247,6 +248,32 @@ Local development enables signup through `.envrc`, which mise and direnv load. T
 
 When signup is closed, you can create accounts with the admin API (`PUT /api/v1/admin/users`, see [Creating a user via REST API](#creating-a-user-via-rest-api)) or the `pnpm add-user` CLI.
 
+### Invitations
+
+Invitations are off by default. Set `INVITATIONS_ENABLED=true` to open `/invitations` and to accept invitation links. The local `.envrc` and the deployment playground enable them.
+
+Each user has `users.invitation_quota`: `-1` allows an unlimited number of active invitations, `0` forbids invitations, and `N > 0` allows `N` active invitations. An invitation is active while it is pending or accepted. An expired or revoked invitation frees its slot.
+
+The page is available only to users whose `invitation_quota` is not `0`. Open `/invitations` to create an invitation. The form takes a first name, a last name, an optional email, an optional phone, and the language of the invited account. The phone number is stored for information only; no SMS is sent. The inviter also chooses the invitation rights of the invited person: none, a limited number, or unlimited. The granted number cannot exceed the inviter's own quota. The invitation email uses the chosen language, and the accepted account starts in it. The link is valid for 15 days. When the form has an email, the inviter can send the link by email; the link can also be copied from the page or from the invitations list.
+
+Each card shows the dates of the invitation emails sent; a resend adds another date.
+
+The page lists every invitation with its status (`pending`, `accepted`, `expired`, `revoked`) and shows the private invitation tree: the inviter, the current account, and all descendants. Siblings are never shown.
+
+The invited person opens the link at `/invitations/accept/<token>`. The page opens in the invitation language. The form has a preferred language field, preset to that language; the chosen language is saved in the new account's preferences. The email comes from the invitation, or the person enters it when the invitation has none. The password is optional: without a password, the person signs in with a magic link sent by email. Accepting an invitation works even when `SIGNUP_ENABLED=false`.
+
+Manage invitation rights:
+
+```bash
+$ pnpm add-user --email=user@example.com --invitation-quota=unlimited
+$ pnpm set-invitation-quota --email=user@example.com --quota=5
+$ pnpm set-invitation-quota --email=user@example.com --quota=0
+```
+
+The admin API also accepts `invitation_quota` in `PATCH /api/v1/admin/users/{id}` (`-1` means unlimited). The user upsert (`PUT`) and the bulk sync do not change the quota, so a GitOps reconciliation cannot reset it by accident.
+
+When `INVITATIONS_ENABLED` is off, `/invitations` and `/invitations/accept/<token>` return 404. Existing rows and rights remain in the database.
+
 ### Sign-in code
 
 When `LOGIN_CODE_ENABLED=true`, the sign-in email also contains a 6-digit code. The user can click the magic link or type the code. The code helps when the email is opened on another device, and when a mail scanner opens the magic link first.
@@ -284,7 +311,7 @@ $ curl -H "Authorization: Bearer <token>" https://your-app.example.com/api/v1/co
 
 Users can reset their password via `/reset-password`. A time-limited token (30 minutes) is generated and stored in the database. The token is presented via query parameter to `/change-password`.
 
-Reset links, like magic-login links and the OIDC callback URL, are built from `MY_APP_ORIGIN`. The variable is unset in local development, where the origin defaults to `http://localhost:5173`; export it when the dev server runs on another port.
+Reset links, like magic-login links, invitation links and the OIDC callback URL, are built from `MY_APP_ORIGIN`. The variable is unset in local development, where the origin defaults to `http://localhost:5173`; export it when the dev server runs on another port.
 
 ### OpenID Connect
 
