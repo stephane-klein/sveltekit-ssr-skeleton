@@ -29,8 +29,12 @@ This new skeleton is built on top of [nodejs-pg-playground](https://github.com/s
 
 ## Included Features
 
-- **Authentication** — sessions, API tokens, password reset, magic link login (following [Lucia](https://lucia-auth.com/sessions/overview) security recommendations), and an optional 6-digit sign-in code in the same email (`LOGIN_CODE_ENABLED=true` to open it), with login rate limiting to slow down brute-force attacks, and public signup closed by default (`SIGNUP_ENABLED=true` to open it)
-- **OIDC** — external provider authentication (authorization code flow with PKCE)
+- **Authentication**
+  - **Password** — email and password sign-in.
+  - **Magic link** — a one-time link sent by email.
+  - **Sign-in code** — an optional 6-digit code in the same email (`LOGIN_CODE_ENABLED=true` to open it).
+  - **OIDC** — external provider authentication (authorization code flow with PKCE).
+- **Sessions and accounts** — sessions stored in PostgreSQL with a 30-day rolling expiration (following [Lucia](https://lucia-auth.com/sessions/overview) security recommendations), API tokens, password reset, login rate limiting to slow down brute-force attacks, and public signup closed by default (`SIGNUP_ENABLED=true` to open it).
 - **API documentation** — interactive reference at `/api/reference` powered by [Scalar](https://scalar.com/)
 - **OpenAPI spec** — auto-generated and served at `/api/v1/openapi.json`
 - **Idempotent user provisioning (GitOps)** — admin API `PUT /api/v1/admin/users` and `PUT /api/v1/admin/users/sync` to create/update/delete users from a declared desired state, safe to re-apply in CI/CD or a reconciliation loop
