@@ -48,6 +48,13 @@
             {#if data.isAdmin}
                 |
                 <a
+                    href="/admin/users"
+                    class="text-sm text-gray-500 no-underline hover:text-blue-600 hover:underline"
+                >
+                    {m.nav_users()}
+                </a>
+                |
+                <a
                     href="/admin/invitations"
                     class="text-sm text-gray-500 no-underline hover:text-blue-600 hover:underline"
                 >
