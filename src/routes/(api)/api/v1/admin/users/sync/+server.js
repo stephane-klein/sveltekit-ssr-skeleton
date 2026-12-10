@@ -18,6 +18,9 @@ function conflictDetail(err) {
 async function applyUserSync(tx, plan) {
     const tokenInserts = plan.tokenInserts.map((insert) => ({ ...insert, id: generateId() }));
 
+    // The JSON string is cast to text before jsonb. A direct ::jsonb cast makes
+    // postgres.js serialize the JS string as a JSON string, which
+    // jsonb_to_recordset then rejects as a non-array.
     await tx.batch([
         tx`
             INSERT INTO users (
@@ -35,7 +38,7 @@ async function applyUserSync(tx, plan) {
                 x."passwordHash",
                 x."oidcIssuer",
                 x."oidcSubject"
-            FROM jsonb_to_recordset(${JSON.stringify(plan.userInserts)}::jsonb)
+            FROM jsonb_to_recordset(${JSON.stringify(plan.userInserts)}::text::jsonb)
                  AS x(
                      "userId" text,
                      email text,
@@ -51,7 +54,7 @@ async function applyUserSync(tx, plan) {
                 password_hash = x."passwordHash",
                 oidc_issuer   = x."oidcIssuer",
                 oidc_subject  = x."oidcSubject"
-            FROM jsonb_to_recordset(${JSON.stringify(plan.userUpdates)}::jsonb)
+            FROM jsonb_to_recordset(${JSON.stringify(plan.userUpdates)}::text::jsonb)
                  AS x(
                      email text,
                      "displayName" text,
@@ -75,7 +78,7 @@ async function applyUserSync(tx, plan) {
                 x.name,
                 x."tokenHash",
                 x."expiresAt"
-            FROM jsonb_to_recordset(${JSON.stringify(tokenInserts)}::jsonb)
+            FROM jsonb_to_recordset(${JSON.stringify(tokenInserts)}::text::jsonb)
                  AS x(
                      id text,
                      "userId" text,
@@ -88,7 +91,7 @@ async function applyUserSync(tx, plan) {
             UPDATE api_tokens AS t
             SET token_hash = x."tokenHash",
                 expires_at = x."expiresAt"
-            FROM jsonb_to_recordset(${JSON.stringify(plan.tokenUpdates)}::jsonb)
+            FROM jsonb_to_recordset(${JSON.stringify(plan.tokenUpdates)}::text::jsonb)
                  AS x(
                      id text,
                      "tokenHash" text,
@@ -198,7 +201,7 @@ export async function PUT(event) {
             if (oidcPairs.length > 0) {
                 const [conflict] = await tx`
                     SELECT x.email
-                    FROM jsonb_to_recordset(${JSON.stringify(oidcPairs)}::jsonb)
+                    FROM jsonb_to_recordset(${JSON.stringify(oidcPairs)}::text::jsonb)
                          AS x(
                              ord int,
                              email text,
