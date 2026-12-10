@@ -15,6 +15,7 @@ import {
 } from "#lib/server/auth/index.js";
 import { getConsentConfig, startConsentConfigListener } from "#lib/server/consent/config.js";
 import { getConsentGateState, recordUserActivity } from "#lib/server/consent/store.js";
+import { shouldRedirectToConsentWelcome } from "#lib/server/consent/welcome.js";
 import { logger } from "#lib/server/logger.js";
 import { renderDuration } from "#lib/server/metrics.js";
 import { sql } from "#lib/server/pg.js";
@@ -170,6 +171,25 @@ async function acceptInvitationLocaleHandle({ event, resolve }) {
     return resolve(event);
 }
 
+// Keeps an account created by signup or invitation acceptance on the one-time
+// welcome screen until it is completed. The account's completion date is read
+// from the session, so the gate adds no query. Page routes are covered; the API
+// keeps the recurring consent gate below. Existing accounts are marked complete
+// by the migration and never enter this gate.
+async function consentWelcomeHandle({ event, resolve }) {
+    if (
+        shouldRedirectToConsentWelcome({
+            user: event.locals.user,
+            routeId: event.route.id,
+            pathname: event.url.pathname,
+        })
+    ) {
+        throw redirect(303, "/consent/welcome");
+    }
+
+    return resolve(event);
+}
+
 // Blocks the private area and the authenticated API until every blocking
 // consent is satisfied. The check covers form actions too, because a layout
 // load never runs for a POST. The consent pages themselves are exempt,
@@ -296,6 +316,7 @@ export const handle = sequence(
     metricsHandle,
     authHandle,
     acceptInvitationLocaleHandle,
+    consentWelcomeHandle,
     consentHandle,
     paraglideHandle,
 );

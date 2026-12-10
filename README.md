@@ -36,7 +36,7 @@ This new skeleton is built on top of [nodejs-pg-playground](https://github.com/s
   - **OIDC** — external provider authentication (authorization code flow with PKCE).
 - **Sessions and accounts** — sessions stored in PostgreSQL with a 30-day rolling expiration (following [Lucia](https://lucia-auth.com/sessions/overview) security recommendations), API tokens, password reset, login rate limiting to slow down brute-force attacks, and public signup closed by default (`SIGNUP_ENABLED=true` to open it).
 - **User invitations (optional)** — quota-based invitation links, a private invitation tree, per-invitation invitation rights and an optional admin moderation step; closed by default (`INVITATIONS_ENABLED=true` to open it).
-- **Consent collection (optional)** — declarative YAML consents synchronized into PostgreSQL, per-consent grace (days or connections), defaults, a non-blocking banner, a private-area and API gate, and an append-only consent history. The skeleton exposes `get_user_effective_consent` to consuming projects; it does not implement the feature usage.
+- **Consent collection (optional)** — declarative YAML consents synchronized into PostgreSQL, per-consent grace (days or connections), defaults, a first-visit consent screen, a non-blocking banner, a private-area and API gate, and an append-only consent history. The skeleton exposes `get_user_effective_consent` to consuming projects; it does not implement the feature usage.
 - **API documentation** — interactive reference at `/api/reference` powered by [Scalar](https://scalar.com/)
 - **OpenAPI spec** — auto-generated and served at `/api/v1/openapi.json`
 - **Idempotent user provisioning (GitOps)** — admin API `PUT /api/v1/admin/users` and `PUT /api/v1/admin/users/sync` to create/update/delete users from a declared desired state, safe to re-apply in CI/CD or a reconciliation loop
@@ -243,7 +243,7 @@ Users authenticate via the web UI at `/login`. Sessions are stored in PostgreSQL
 
 ### Signup
 
-Public signup is closed by default. The `/signup` page shows a message and the "Create account" links are hidden. Set `SIGNUP_ENABLED=true` to open it.
+Public signup is closed by default. The `/signup` page shows a message and the "Create account" links are hidden. Set `SIGNUP_ENABLED=true` to open it. A new account opens a session and lands on `/consent/welcome` before the dashboard when the consent feature is configured. The screen stays mandatory until the account completes it.
 
 Local development enables signup through `.envrc`, which mise and direnv load. The Helm chart exposes `signup.enabled`, which defaults to `false`.
 
@@ -261,7 +261,7 @@ Each card shows the dates of the invitation emails sent; a resend adds another d
 
 The page lists every invitation with its status (`awaiting_moderation`, `pending`, `accepted`, `expired`, `rejected`, `revoked`) and shows the private invitation tree: the inviter, the current account, and all descendants. Siblings are never shown.
 
-The invited person opens the link at `/invitations/accept/<token>`. The page opens in the invitation language. The form has a preferred language field, preset to that language; the chosen language is saved in the new account's preferences. The email comes from the invitation, or the person enters it when the invitation has none. The password is optional: without a password, the person signs in with a magic link sent by email. Accepting an invitation works even when `SIGNUP_ENABLED=false`.
+The invited person opens the link at `/invitations/accept/<token>`. The page opens in the invitation language. The form has a preferred language field, preset to that language; the chosen language is saved in the new account's preferences. The email comes from the invitation, or the person enters it when the invitation has none. The password is optional: without a password, the person signs in with a magic link sent by email. Accepting an invitation works even when `SIGNUP_ENABLED=false`. After acceptance, the account opens a session and lands on `/consent/welcome` before the dashboard when the consent feature is configured. The screen stays mandatory until the account completes it.
 
 Manage invitation rights:
 
@@ -310,6 +310,8 @@ $ pnpm consent:sync --file=config/consent.example.yaml --url=https://app.example
 The command uses `MY_APP_ADMIN_TOKEN` by default. The server validates the YAML, merges the per-consent availability date and stores a new configuration version; every instance reloads through `pg_notify`.
 
 A consent is a boolean or a single choice. It can be required immediately, required with a grace (`grace: { days: 7 }` or `{ connections: 5 }`) and a `default`, or optional. While pending, the default applies and the private layout shows a banner; at the threshold, the next private request shows the wall. The banner's "Later" hides it for `banner_snooze_minutes`. A refusal of a required boolean with `refusal_blocks` destroys the session.
+
+A new account from signup or invitation acceptance lands on `/consent/welcome`. The page requires an answer to every required consent, even one still pending because of its grace; optional consents may stay unanswered. The page then goes to `/dashboard`. The site keeps the account on that screen until it is completed. Existing accounts and accounts created by the admin API, the CLI or the seed are marked complete, so they keep their normal navigation.
 
 Only `version` asks for a new answer. The content fingerprint and the configuration revision are stored with the answer for the audit; a content change without a version bump keeps the old answers valid, by design. Keep the `id` stable when the wording changes.
 

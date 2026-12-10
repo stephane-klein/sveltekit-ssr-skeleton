@@ -153,7 +153,7 @@ User-facing text goes through Paraglide JS (`@inlang/paraglide-js`); never hardc
 
 ## Consent collection
 
-The consent configuration is synchronized from the YAML file mounted at `MY_APP_CONSENT_CONFIG` into `consent_config_versions`; the answers live in `consent_answers`. The private area and the authenticated API are gated by `consentHandle` in `src/hooks.server.js`. The consent text is the controlled exception to the Paraglide rule: it comes from the YAML and is resolved per locale. Read [`docs/agents/consent.md`](docs/agents/consent.md) before changing the consent.
+The consent configuration is synchronized from the YAML file mounted at `MY_APP_CONSENT_CONFIG` into `consent_config_versions`; the answers live in `consent_answers`. The private area and the authenticated API are gated by `consentHandle` in `src/hooks.server.js`. A new account from signup or invitation acceptance lands on `/consent/welcome`, which requires an answer to every required consent before `/dashboard`. A one-time flag (`users.consent_welcome_completed_at`) keeps the account there; existing accounts are marked complete and are not redirected. The consent text is the controlled exception to the Paraglide rule: it comes from the YAML and is resolved per locale. Read [`docs/agents/consent.md`](docs/agents/consent.md) before changing the consent.
 
 ## Supplementary Documentation
 
