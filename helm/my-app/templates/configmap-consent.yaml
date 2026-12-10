@@ -1,0 +1,14 @@
+{{- if and .Values.consent.enabled (not .Values.consent.existingConfigMap) (not .Values.consent.config) }}
+{{- fail "consent.enabled requires consent.config or consent.existingConfigMap" }}
+{{- end }}
+{{- if and .Values.consent.enabled (not .Values.consent.existingConfigMap) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-consent
+  labels:
+    {{- include "my-app.labels" . | nindent 4 }}
+data:
+  consent.yaml: |
+{{ toYaml .Values.consent.config | indent 4 }}
+{{- end }}

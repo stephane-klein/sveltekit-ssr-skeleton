@@ -36,6 +36,7 @@ This new skeleton is built on top of [nodejs-pg-playground](https://github.com/s
   - **OIDC** — external provider authentication (authorization code flow with PKCE).
 - **Sessions and accounts** — sessions stored in PostgreSQL with a 30-day rolling expiration (following [Lucia](https://lucia-auth.com/sessions/overview) security recommendations), API tokens, password reset, login rate limiting to slow down brute-force attacks, and public signup closed by default (`SIGNUP_ENABLED=true` to open it).
 - **User invitations (optional)** — quota-based invitation links, a private invitation tree, per-invitation invitation rights and an optional admin moderation step; closed by default (`INVITATIONS_ENABLED=true` to open it).
+- **Consent collection (optional)** — declarative YAML consents synchronized into PostgreSQL, per-consent grace (days or connections), defaults, a non-blocking banner, a private-area and API gate, and an append-only consent history. The skeleton exposes `get_user_effective_consent` to consuming projects; it does not implement the feature usage.
 - **API documentation** — interactive reference at `/api/reference` powered by [Scalar](https://scalar.com/)
 - **OpenAPI spec** — auto-generated and served at `/api/v1/openapi.json`
 - **Idempotent user provisioning (GitOps)** — admin API `PUT /api/v1/admin/users` and `PUT /api/v1/admin/users/sync` to create/update/delete users from a declared desired state, safe to re-apply in CI/CD or a reconciliation loop
@@ -285,6 +286,34 @@ The approval sends the invitation email when the inviter requested it, then noti
 The inviter can add an optional message to the moderator. It is visible only in the moderation queue and the admin notification email. It never appears in the invitation email, the acceptance page or the inviter's own cards.
 
 Set `MY_APP_ADMIN_EMAIL` to receive an email when a new invitation enters the queue. The value is optional; the admin page still lists the queue.
+
+### Consent collection
+
+The consent declarations are stored in PostgreSQL. A YAML file remains the GitOps input: the first boot synchronizes it into `consent_config_versions`, and `pnpm consent:sync` applies later changes without a restart. Set `MY_APP_CONSENT_CONFIG` to its path; the local `.envrc` points to [`config/consent.example.yaml`](config/consent.example.yaml). If the variable is unset and the database has no configuration, the feature is off. If the file is invalid, the server refuses to start.
+
+Check a file before a deployment:
+
+```bash
+$ pnpm consent:validate config/consent.example.yaml
+```
+
+Upload a change to a running application:
+
+```bash
+$ pnpm consent:sync --file=config/consent.example.yaml --url=https://app.example.com
+```
+
+The command uses `MY_APP_ADMIN_TOKEN` by default. The server validates the YAML, merges the per-consent availability date and stores a new configuration version; every instance reloads through `pg_notify`.
+
+A consent is a boolean or a single choice. It can be required immediately, required with a grace (`grace: { days: 7 }` or `{ connections: 5 }`) and a `default`, or optional. While pending, the default applies and the private layout shows a banner; at the threshold, the next private request shows the wall. The banner's "Later" hides it for `banner_snooze_minutes`. A refusal of a required boolean with `refusal_blocks` destroys the session.
+
+Only `version` asks for a new answer. The content fingerprint and the configuration revision are stored with the answer for the audit; a content change without a version bump keeps the old answers valid, by design. Keep the `id` stable when the wording changes.
+
+`consent_answers`, `user_activity` and `consent_activity` store the proof and the minimal state: no event history, one last-activity row per user and one connection counter per current consent version. A connection is a visit after `connection_gap_hours` (2h by default) without authenticated activity, measured on `user_activity.last_seen_at`.
+
+The skeleton does not implement the usage. A consuming project calls `get_user_effective_consent(_user_id, _consent_id, _locale)` and applies the value. The `access_visibility` example is only a declaration; there is no admin audit page here.
+
+Helm: `consent.enabled`, `consent.config` (inline YAML) or `consent.existingConfigMap`. The chart mounts the file at `/etc/my-app/consent.yaml`; after the first deploy, apply changes with `pnpm consent:sync`.
 
 ### Sign-in code
 

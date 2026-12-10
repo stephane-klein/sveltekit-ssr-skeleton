@@ -1,5 +1,6 @@
 <script>
     import { m } from "#lib/paraglide/messages.js";
+    import ConsentBanner from "./_components/ConsentBanner.svelte";
 
     let { data, children } = $props();
 </script>
@@ -33,6 +34,15 @@
                     class="text-sm text-gray-500 no-underline hover:text-blue-600 hover:underline"
                 >
                     {m.nav_invitations()}
+                </a>
+            {/if}
+            {#if data.consentsEnabled}
+                |
+                <a
+                    href="/my/consents"
+                    class="text-sm text-gray-500 no-underline hover:text-blue-600 hover:underline"
+                >
+                    {m.nav_consents()}
                 </a>
             {/if}
             {#if data.isAdmin}
@@ -84,5 +94,12 @@
         </nav>
     </div>
 </header>
+
+{#if data.consentBanner}
+    <ConsentBanner
+        gate={data.consentBanner}
+        snoozeMinutes={data.bannerSnoozeMinutes}
+    />
+{/if}
 
 {@render children()}

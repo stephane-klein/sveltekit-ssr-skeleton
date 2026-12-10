@@ -4,18 +4,22 @@ const PROBLEM_TITLES = {
     403: "Forbidden",
     404: "Not Found",
     409: "Conflict",
+    413: "Payload Too Large",
     422: "Unprocessable Entity",
 };
 
 export function problem(status, detail, instance) {
-    return Response.json(
-        {
+    return new Response(
+        JSON.stringify({
             type: "about:blank",
             title: PROBLEM_TITLES[status] || "Error",
             status,
             detail,
             instance,
+        }),
+        {
+            status,
+            headers: { "content-type": "application/problem+json" },
         },
-        { status },
     );
 }

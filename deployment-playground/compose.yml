@@ -47,6 +47,9 @@ services:
       SMTP_PASS: ""
       EMAIL_FROM: noreply@example.com
       TEST_EMAIL_TO: john.doe@example.com
+      MY_APP_CONSENT_CONFIG: /etc/my-app/consent.yaml
+    volumes:
+      - ../config/consent.example.yaml:/etc/my-app/consent.yaml:ro
 
   caddy:
     image: caddy:2-alpine

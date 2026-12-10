@@ -151,6 +151,10 @@ The OpenAPI specification is dynamically generated in `src/routes/(api)/api/v1/o
 
 User-facing text goes through Paraglide JS (`@inlang/paraglide-js`); never hardcode a string in a page or component. Add every new key to `messages/en.json` and `messages/fr.json`, call it with `m.key_name()`, then run `pnpm build` to regenerate `src/lib/paraglide/`. Prefix keys per page or section (`login_title`). Long-form documentation pages are the exception: one component per language, selected with `getLocale()`. See [`docs/agents/i18n.md`](docs/agents/i18n.md) and [ADR 001](docs/decisions/2026-07_001-paraglide-i18n.md).
 
+## Consent collection
+
+The consent configuration is synchronized from the YAML file mounted at `MY_APP_CONSENT_CONFIG` into `consent_config_versions`; the answers live in `consent_answers`. The private area and the authenticated API are gated by `consentHandle` in `src/hooks.server.js`. The consent text is the controlled exception to the Paraglide rule: it comes from the YAML and is resolved per locale. Read [`docs/agents/consent.md`](docs/agents/consent.md) before changing the consent.
+
 ## Supplementary Documentation
 
 Agent knowledge is split into three layers: `AGENTS.md` for always-on rules, `.agents/skills/` for procedures, and `docs/agents/` for reference. Architecture decisions live in `docs/decisions/`. See [`docs/agents/agent-documentation.md`](docs/agents/agent-documentation.md). Job handlers must be idempotent; the web process starts a worker only with `MY_APP_WORKER_MODE=in-process`; the nominal worker is `entrypoint.sh worker`. See [`docs/agents/jobs.md`](docs/agents/jobs.md).

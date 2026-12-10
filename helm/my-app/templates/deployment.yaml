@@ -98,6 +98,10 @@ spec:
               value: {{ .Values.invitations.enabled | quote }}
             - name: INVITATIONS_MODERATION_ENABLED
               value: {{ .Values.invitationsModeration.enabled | quote }}
+            {{- if .Values.consent.enabled }}
+            - name: MY_APP_CONSENT_CONFIG
+              value: /etc/my-app/consent.yaml
+            {{- end }}
             {{- if .Values.invitationsModeration.adminEmail }}
             - name: MY_APP_ADMIN_EMAIL
               value: {{ .Values.invitationsModeration.adminEmail | quote }}
@@ -177,6 +181,12 @@ spec:
               value: "postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST).{{ .Values.cnpg.namespace }}:$(DB_PORT)/$(DB_NAME)"
             - name: MY_APP_POSTGRES_SCHEMA
               value: {{ .Values.postgresql.schema }}
+          {{- if .Values.consent.enabled }}
+          volumeMounts:
+            - name: consent
+              mountPath: /etc/my-app
+              readOnly: true
+          {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.port }}
@@ -197,3 +207,9 @@ spec:
             failureThreshold: 3
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+      {{- if .Values.consent.enabled }}
+      volumes:
+        - name: consent
+          configMap:
+            name: {{ .Values.consent.existingConfigMap | default (printf "%s-consent" .Release.Name) }}
+      {{- end }}

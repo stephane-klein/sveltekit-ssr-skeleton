@@ -53,9 +53,11 @@ export async function getSession(sessionId) {
                u.locale,
                u.invitation_quota,
                u.is_admin,
-               u.is_active
+               u.is_active,
+               a.last_seen_at
         FROM sessions s
         INNER JOIN users u ON u.id = s.user_id
+        LEFT JOIN user_activity a ON a.user_id = u.id
         WHERE s.id = ${sessionId}
     `;
 
@@ -65,6 +67,7 @@ export async function getSession(sessionId) {
         id: session.id,
         expiresAt: session.expires_at,
         userIsActive: session.is_active,
+        lastSeenAt: session.last_seen_at,
         user: {
             id: session.user_id,
             email: session.email,
@@ -119,9 +122,11 @@ export async function authenticateApiToken(raw) {
                u.locale,
                u.invitation_quota,
                u.is_admin,
-               u.is_active
+               u.is_active,
+               a.last_seen_at
         FROM api_tokens t
         INNER JOIN users u ON u.id = t.user_id
+        LEFT JOIN user_activity a ON a.user_id = u.id
         WHERE t.token_hash = ${tokenHash}
     `;
 
@@ -131,6 +136,7 @@ export async function authenticateApiToken(raw) {
 
     return {
         id: token.id,
+        lastSeenAt: token.last_seen_at,
         user: {
             id: token.user_id,
             email: token.email,
