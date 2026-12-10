@@ -72,7 +72,7 @@
     </div>
 </header>
 
-<main class="page px-5 pt-9 pb-24">
+<main class="page-narrow px-5 pt-9 pb-24">
     {#if !data.invitation.found}
         <h1 class="text-xl font-bold mb-6 tracking-tight">{m.invitation_accept_invalid_title()}</h1>
         <p class="text-sm text-gray-700 mb-4 max-w-sm">{m.invitation_accept_invalid_message()}</p>

@@ -21,7 +21,7 @@
     </div>
 </header>
 
-<main class="page px-5 pt-9 pb-24">
+<main class="page-narrow px-5 pt-9 pb-24">
     {#if data.invalid}
         <h1 class="text-xl font-bold mb-2 tracking-tight">Invalid or expired link</h1>
         <p class="text-sm text-gray-500 mb-6 max-w-sm">

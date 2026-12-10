@@ -19,7 +19,7 @@
     </div>
 </header>
 
-<main class="page px-5 pt-9 pb-24">
+<main class="page-narrow px-5 pt-9 pb-24">
     <h1 class="text-xl font-bold mb-6 tracking-tight">
         {data.signupEnabled ? m.signup_title() : m.signup_closed_title()}
     </h1>

@@ -18,7 +18,7 @@
     </div>
 </header>
 
-<main class="page px-5 pt-9 pb-24">
+<main class="page-narrow px-5 pt-9 pb-24">
     <h1 class="text-xl font-bold mb-6 tracking-tight">{m.login_title()}</h1>
 
     {#if form?.error}

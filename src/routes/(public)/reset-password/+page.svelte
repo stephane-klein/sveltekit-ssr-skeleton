@@ -20,7 +20,7 @@
     </div>
 </header>
 
-<main class="page px-5 pt-9 pb-24">
+<main class="page-narrow px-5 pt-9 pb-24">
     <h1 class="text-xl font-bold mb-2 tracking-tight">{m.reset_password_title()}</h1>
     <p class="text-sm text-gray-500 mb-6 max-w-sm">
         {m.reset_password_desc()}

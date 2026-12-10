@@ -19,7 +19,7 @@
     </div>
 </header>
 
-<main class="page px-5 pt-9 pb-24">
+<main class="page-narrow px-5 pt-9 pb-24">
     <h1 class="text-xl font-bold mb-2 tracking-tight">{m.magic_sent_title()}</h1>
 
     <p class="text-sm mb-3 max-w-sm">
