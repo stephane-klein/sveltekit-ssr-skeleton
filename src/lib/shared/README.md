@@ -12,6 +12,6 @@ Layout rules (see AGENTS.md):
 - client-only Svelte components shared by several pages → `src/lib/client/` (`#lib/client/...`)
 - `src/lib/backend/` is forbidden
 
-The directory currently holds `locale-labels.js`, the language autonyms used by `src/routes/+layout.svelte` and `src/routes/(private)/my/preference/+page.svelte`.
+The directory currently holds `locale-labels.js`, the language autonyms used by `src/routes/+layout.svelte` and `src/routes/(private)/my/preference/+page.svelte`, and `nav.js`, the active-link test and the link classes used by the private layouts.
 
 A pure module that only the server imports belongs in `src/lib/server/`, not here: a placement in `shared/` announces that browser code may import it.
