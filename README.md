@@ -188,7 +188,7 @@ $ curl -s -X POST -H "Authorization: Bearer ${MY_APP_ADMIN_TOKEN}" \
 The admin API exposes two idempotent operations that let a DevOps / GitOps workflow reconcile the set of users with a declared desired state:
 
 - `PUT /api/v1/admin/users` — upsert a single user by `email` (create if absent, fully replace otherwise, `200` either way).
-- `PUT /api/v1/admin/users/sync` — create/update/delete several users in one atomic transaction. Body: `{ "upsert": [...], "delete": [{ "email" }] }`. Deleting a non-existent email is a no-op. Response: `{ created, updated, deleted, tokens, raw_tokens, users }`.
+- `PUT /api/v1/admin/users/sync` — create/update/delete several users in one atomic transaction. Body: `{ "upsert": [...], "delete": [{ "email" }] }`. Deleting a non-existent email is a no-op. Response: `{ created, updated, deleted, lineages, tokens, raw_tokens, users }`.
 
 The workflow is declarative: a configuration file (your GitOps source of truth) declares the desired users, and a runner applies it to the instance. Because the operations are idempotent, re-applying the same payload leaves the final state stable and returns no error — so it is safe to run repeatedly, in any order, and from a CI/CD pipeline or a reconciliation loop, not just interactively.
 
@@ -227,6 +227,40 @@ Each `upsert` item can also declare its API tokens, so user creation and token p
 ```
 
 A token declaration with an explicit `token` sets its value; re-applying the same value is a no-op. A declaration without `token` creates the token with a generated value and returns it once in `data.raw_tokens`. Tokens are matched by name, unique per user, and are reconciled rather than fully replaced: removing a declaration does not delete the token, so use `tokens.delete` to prune it. The API stores only the SHA-256 hash. See the [Helm chart README](./helm/my-app/README.md#managing-api-tokens-in-the-same-payload) for the full semantics, including rotation and expiration.
+
+### Declaring roles and invitation lineage
+
+Each `upsert` item also accepts the role fields:
+
+```json
+{
+  "email": "alice@example.com",
+  "display_name": "Alice Admin",
+  "is_admin": true,
+  "is_active": true,
+  "invitation_quota": -1
+}
+```
+
+`is_admin` is the moderator role. It grants access to `/admin/invitations` and `/admin/users`. `invitation_quota` uses the same scale as the database: `-1` unlimited, `0` forbidden, `N > 0` N active invitations.
+
+An omitted role field keeps the stored value when the user already exists. It takes the column default when the user is created. A payload that declares only identities therefore never removes a right granted out of band. Declare `false` or `0` explicitly to take a right back. Use `is_active: false` to close an account without deleting it.
+
+`invited_by_email` records who invited an account:
+
+```json
+{
+  "email": "jean@example.com",
+  "display_name": "Jean Dupond",
+  "invited_by_email": "alice@example.com"
+}
+```
+
+The inviter must exist, or be another item of the same payload. The sync writes an already-accepted invitation row, so the private invitation tree on `/invitations` shows the link. The invited account then counts in the inviter's active invitations, as any accepted invitation does.
+
+The lineage is recorded once. Re-applying the same value is a no-op. A different inviter than the recorded one returns `409`; a historical link is not rewritten by a configuration file. The sync also returns `422` for a self-invitation, for an inviter deleted in the same batch, and for a cycle. Imported rows have no first or last name, so the invitation page shows the account display name, then the email.
+
+Deleting an inviter removes the invitations they sent, and their invitees become roots. Deleting an invitee leaves the invitation row in place; it is kept as history and still counts in the inviter's active invitations.
 
 Single-user upsert, e.g. create or update `john.doe@example.com`:
 

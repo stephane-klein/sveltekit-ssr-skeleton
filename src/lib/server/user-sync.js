@@ -67,7 +67,7 @@ export function validateUpsertItem(item) {
     if (!fields.success) {
         throw new SyncError(400, fields.issues[0].message);
     }
-    const { password, tokens } = fields.output;
+    const { password, tokens, is_admin, is_active, invitation_quota, invited_by_email } = fields.output;
     const { email, displayName, oidcIssuer, oidcSubject } = normalizeUserFields(fields.output);
 
     if (!email) throw new SyncError(400, "each upsert item must have a non-empty email");
@@ -78,6 +78,11 @@ export function validateUpsertItem(item) {
         throw new SyncError(422, "Both oidc_issuer and oidc_subject must be provided together");
     }
 
+    const invitedByEmail = invited_by_email?.trim() || null;
+    if (invitedByEmail && invitedByEmail.toLowerCase() === email.toLowerCase()) {
+        throw new SyncError(422, `invited_by_email must differ from the user's own email: ${email}`);
+    }
+
     return {
         email,
         displayName,
@@ -85,6 +90,10 @@ export function validateUpsertItem(item) {
         oidcIssuer: oidcIssuer || null,
         oidcSubject: oidcSubject || null,
         hasOidc,
+        isAdmin: is_admin,
+        isActive: is_active,
+        invitationQuota: invitation_quota,
+        invitedByEmail,
         tokens: validateTokenSync(tokens, email),
     };
 }
@@ -93,13 +102,80 @@ function tokenKey(userId, name) {
     return `${userId}\u0000${name}`;
 }
 
+// An omitted role field keeps the stored value on update and takes the column
+// default on insert. A GitOps file that declares only identities must not strip
+// the rights an administrator granted out of band.
+function roleFields(item, existing) {
+    return {
+        isAdmin: item.isAdmin ?? existing?.is_admin ?? false,
+        isActive: item.isActive ?? existing?.is_active ?? true,
+        invitationQuota: item.invitationQuota ?? existing?.invitation_quota ?? 0,
+    };
+}
+
+// Provenance is write-once: an accepted invitation already recorded for the
+// invitee is kept, and a different inviter is a conflict. A new edge must not
+// close a cycle, or the recursive invitation tree would never end.
+function planLineage({ rows, inviterIdByEmail, existingAcceptedByUserId, ancestorParentByUserId }) {
+    const plannedParentByUserId = new Map();
+    const creates = [];
+    let unchanged = 0;
+
+    for (const row of rows) {
+        const invitedByEmail = row.item.invitedByEmail;
+        if (!invitedByEmail) continue;
+
+        const inviterId = inviterIdByEmail.get(invitedByEmail);
+        if (!inviterId) {
+            throw new SyncError(422, `invited_by_email does not match a user: ${invitedByEmail}`);
+        }
+
+        const recordedInviterId = existingAcceptedByUserId.get(row.userId) ?? null;
+        if (recordedInviterId) {
+            if (recordedInviterId !== inviterId) {
+                throw new SyncError(409, `user ${row.item.email} already has an accepted invitation from another user`);
+            }
+            unchanged += 1;
+            continue;
+        }
+
+        const seen = new Set([row.userId]);
+        let cursor = inviterId;
+        while (cursor) {
+            if (seen.has(cursor)) {
+                throw new SyncError(422, `invited_by_email creates an invitation cycle for ${row.item.email}`);
+            }
+            seen.add(cursor);
+            cursor = plannedParentByUserId.get(cursor) ?? ancestorParentByUserId.get(cursor) ?? null;
+        }
+
+        plannedParentByUserId.set(row.userId, inviterId);
+        creates.push({
+            acceptedUserId: row.userId,
+            inviterUserId: inviterId,
+            email: row.item.email,
+            acceptedAt: row.existing?.created_at ?? null,
+        });
+    }
+
+    return { creates, unchanged };
+}
+
 /**
  * Decides the whole sync from rows already loaded from the database.
  *
  * The caller builds userIdByEmail (it generates the ids of new users), loads
- * existingUsers and existingTokens, then applies the returned plan with SQL.
- * The sets and maps it reads must be keyed exactly as the caller loaded them:
- * existingTokens is keyed by `${userId}\u0000${name}`.
+ * existingUsers, existingTokens and the lineage maps, then applies the returned
+ * plan with SQL. The sets and maps it reads must be keyed exactly as the caller
+ * loaded them: existingTokens is keyed by `${userId}\u0000${name}`.
+ *
+ * The optional lineage inputs are:
+ *   inviterIdByEmail: every `invited_by_email` value to its user id, batch and
+ *     database users included.
+ *   existingAcceptedByUserId: invitee id to the inviter id of its recorded
+ *     accepted invitation.
+ *   ancestorParentByUserId: invitee id to its parent id, for the ancestors of
+ *     the declared inviters. The cycle walk follows these edges.
  *
  * Example:
  *
@@ -112,77 +188,57 @@ function tokenKey(userId, name) {
  *       passwordHash: "argon2-secret",
  *       oidcIssuer: null,
  *       oidcSubject: null,
- *       tokens: {
- *         upsert: [
- *           { name: "ci", providedHash: null, generatedRaw: "raw-token",
- *             generatedHash: "generated-hash", expiresAt: null },
- *         ],
- *         delete: [],
- *       },
- *     },
- *     {
- *       email: "existing@example.com",
- *       displayName: "Existing User",
- *       password: null,
- *       passwordHash: null,
- *       oidcIssuer: null,
- *       oidcSubject: null,
- *       tokens: {
- *         upsert: [
- *           { name: "ci", providedHash: "provided-hash", generatedRaw: null,
- *             generatedHash: null, expiresAt: new Date("2027-01-01") },
- *         ],
- *         delete: ["old"],
- *       },
+ *       isAdmin: true,
+ *       isActive: undefined,
+ *       invitationQuota: -1,
+ *       invitedByEmail: "boss@example.com",
+ *       tokens: { upsert: [], delete: [] },
  *     },
  *   ]
- *   userIdByEmail: new Map([
- *     ["new@example.com", "user-new"],
- *     ["existing@example.com", "user-existing"],
- *   ])
- *   deleteEmails: ["gone@example.com"]
- *   existingUsers: new Map([
- *     ["existing@example.com", { id: "user-existing", password_hash: "stored-hash" }],
- *     ["gone@example.com", { id: "user-gone" }],
- *   ])
- *   existingTokens: new Map([
- *     ["user-existing\u0000ci", { id: "token-ci", token_hash: "old-ci-hash", expires_at: null }],
- *     ["user-existing\u0000old", { id: "token-old" }],
- *   ])
+ *   userIdByEmail: new Map([["new@example.com", "user-new"]])
+ *   inviterIdByEmail: new Map([["boss@example.com", "user-boss"]])
+ *   existingUsers: new Map()
+ *   existingTokens: new Map()
  *
  * Output:
  *   {
  *     userInserts: [
  *       { userId: "user-new", email: "new@example.com", displayName: "New User",
- *         passwordHash: "argon2-secret", oidcIssuer: null, oidcSubject: null },
+ *         passwordHash: "argon2-secret", oidcIssuer: null, oidcSubject: null,
+ *         isAdmin: true, isActive: true, invitationQuota: -1 },
  *     ],
- *     userUpdates: [
- *       { email: "existing@example.com", displayName: "Existing User",
- *         passwordHash: "stored-hash", oidcIssuer: null, oidcSubject: null },
+ *     userUpdates: [],
+ *     userDeletes: [],
+ *     lineageCreates: [
+ *       { acceptedUserId: "user-new", inviterUserId: "user-boss",
+ *         email: "new@example.com", acceptedAt: null },
  *     ],
- *     userDeletes: ["gone@example.com"],
- *     tokenInserts: [
- *       { userId: "user-new", name: "ci", tokenHash: "generated-hash", expiresAt: null },
- *     ],
- *     tokenUpdates: [
- *       { id: "token-ci", tokenHash: "provided-hash", expiresAt: new Date("2027-01-01") },
- *     ],
- *     tokenDeletes: ["token-old"],
- *     rawTokens: [
- *       { email: "new@example.com", name: "ci", token: "raw-token" },
- *     ],
+ *     tokenInserts: [],
+ *     tokenUpdates: [],
+ *     tokenDeletes: [],
+ *     rawTokens: [],
  *     summary: {
  *       created: 1,
- *       updated: 1,
- *       deleted: 1,
- *       tokens: { created: 1, updated: 1, deleted: 1, unchanged: 0 },
+ *       updated: 0,
+ *       deleted: 0,
+ *       lineages: { created: 1, unchanged: 0 },
+ *       tokens: { created: 0, updated: 0, deleted: 0, unchanged: 0 },
  *     },
  *   }
  *
  * `hasOidc` and the raw `token` of each upsert are omitted; planUserSync does
  * not read them.
  */
-export function planUserSync({ items, userIdByEmail, deleteEmails, existingUsers, existingTokens }) {
+export function planUserSync({
+    items,
+    userIdByEmail,
+    deleteEmails,
+    existingUsers,
+    existingTokens,
+    inviterIdByEmail = new Map(),
+    existingAcceptedByUserId = new Map(),
+    ancestorParentByUserId = new Map(),
+}) {
     const rows = items.map((item) => ({
         item,
         userId: userIdByEmail.get(item.email),
@@ -198,6 +254,7 @@ export function planUserSync({ items, userIdByEmail, deleteEmails, existingUsers
             passwordHash: row.item.passwordHash,
             oidcIssuer: row.item.oidcIssuer,
             oidcSubject: row.item.oidcSubject,
+            ...roleFields(row.item, null),
         }));
 
     const userUpdates = rows
@@ -208,6 +265,7 @@ export function planUserSync({ items, userIdByEmail, deleteEmails, existingUsers
             passwordHash: row.item.password ? row.item.passwordHash : row.existing.password_hash,
             oidcIssuer: row.item.oidcIssuer,
             oidcSubject: row.item.oidcSubject,
+            ...roleFields(row.item, row.existing),
         }));
 
     const tokenPlans = rows.flatMap((row) =>
@@ -262,10 +320,18 @@ export function planUserSync({ items, userIdByEmail, deleteEmails, existingUsers
 
     const tokenCount = (action) => tokenPlans.filter((tokenPlan) => tokenPlan.action === action).length;
 
+    const lineage = planLineage({
+        rows,
+        inviterIdByEmail,
+        existingAcceptedByUserId,
+        ancestorParentByUserId,
+    });
+
     return {
         userInserts,
         userUpdates,
         userDeletes,
+        lineageCreates: lineage.creates,
         tokenInserts,
         tokenUpdates,
         tokenDeletes,
@@ -274,6 +340,10 @@ export function planUserSync({ items, userIdByEmail, deleteEmails, existingUsers
             created: userInserts.length,
             updated: userUpdates.length,
             deleted: userDeletes.length,
+            lineages: {
+                created: lineage.creates.length,
+                unchanged: lineage.unchanged,
+            },
             tokens: {
                 created: tokenCount("created"),
                 updated: tokenCount("updated"),
