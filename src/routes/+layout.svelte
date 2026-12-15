@@ -4,6 +4,7 @@
     import { locales, getLocale, setLocale } from "#lib/paraglide/runtime.js";
     import { localeLabels } from "#lib/shared/locale-labels.js";
     import "uno.css";
+    import "../lib/chart-theme.css";
     import TechInfoPopup from "#lib/client/TechInfoPopup.svelte";
 
     let { children } = $props();
@@ -31,6 +32,12 @@
                     class="text-gray-500 no-underline hover:underline"
                 >
                     {m.footer_about()}
+                </a>
+                <a
+                    href="/privacy"
+                    class="text-gray-500 no-underline hover:underline"
+                >
+                    {m.footer_privacy()}
                 </a>
                 <a
                     href="/api/reference"

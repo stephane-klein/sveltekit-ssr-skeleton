@@ -106,6 +106,10 @@ spec:
             - name: MY_APP_ADMIN_EMAIL
               value: {{ .Values.invitationsModeration.adminEmail | quote }}
             {{- end }}
+            {{- if .Values.invitationsModeration.adminDisplayName }}
+            - name: MY_APP_ADMIN_DISPLAY_NAME
+              value: {{ .Values.invitationsModeration.adminDisplayName | quote }}
+            {{- end }}
             {{- if .Values.oidc.enabled }}
             - name: AUTHELIA_ISSUER
               value: {{ .Values.oidc.issuer }}

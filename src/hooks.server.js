@@ -56,6 +56,9 @@ async function authHandle({ event, resolve }) {
     // eslint-disable-next-line no-param-reassign -- event.locals is SvelteKit's per-request store
     event.locals.lastSeenAt = null;
 
+    // API token requests update the security activity, but they are not browser
+    // presence and must not enter the consent-gated activity history.
+    let browserSession = false;
     const sessionId = event.cookies.get(SESSION_COOKIE_NAME);
 
     if (sessionId) {
@@ -80,6 +83,7 @@ async function authHandle({ event, resolve }) {
                 event.locals.user = session.user;
                 // eslint-disable-next-line no-param-reassign -- event.locals is SvelteKit's per-request store
                 event.locals.lastSeenAt = session.lastSeenAt;
+                browserSession = true;
             }
         }
     }
@@ -114,7 +118,7 @@ async function authHandle({ event, resolve }) {
         const activityIsStale = !lastSeenAt || Date.now() - new Date(lastSeenAt).getTime() >= throttleMs;
 
         if (activityIsStale) {
-            await recordUserActivity(user.id, config.connectionGapHours);
+            await recordUserActivity(user.id, config.connectionGapHours, browserSession);
         }
     }
 

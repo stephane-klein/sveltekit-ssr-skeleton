@@ -325,6 +325,8 @@ The inviter can add an optional message to the moderator. It is visible only in 
 
 Set `MY_APP_ADMIN_EMAIL` to receive an email when a new invitation enters the queue. The value is optional; the admin page still lists the queue.
 
+Set `MY_APP_ADMIN_DISPLAY_NAME` and `MY_APP_ADMIN_EMAIL` to show the administrator name and email in parentheses on the `/privacy` page. Both values are optional; a missing value is omitted from the text.
+
 ### Consent collection
 
 The consent declarations are stored in PostgreSQL. A YAML file remains the GitOps input: the first boot synchronizes it into `consent_config_versions`, and `pnpm consent:sync` applies later changes without a restart. Set `MY_APP_CONSENT_CONFIG` to its path; the local `.envrc` points to [`config/consent.example.yaml`](config/consent.example.yaml). If the variable is unset and the database has no configuration, the feature is off. If the file is invalid, the server refuses to start.
@@ -349,9 +351,11 @@ A new account from signup or invitation acceptance lands on `/consent/welcome`. 
 
 Only `version` asks for a new answer. The content fingerprint and the configuration revision are stored with the answer for the audit; a content change without a version bump keeps the old answers valid, by design. Keep the `id` stable when the wording changes.
 
-`consent_answers`, `user_activity` and `consent_activity` store the proof and the minimal state: no event history, one last-activity row per user and one connection counter per current consent version. A connection is a visit after `connection_gap_hours` (2h by default) without authenticated activity, measured on `user_activity.last_seen_at`.
+`consent_answers`, `user_activity` and `consent_activity` store the proof and the minimal state: one last-activity row per user and one connection counter per current consent version. A connection is a visit after `connection_gap_hours` (2h by default) without authenticated activity, measured on `user_activity.last_seen_at`.
 
-The skeleton does not implement the usage. A consuming project calls `get_user_effective_consent(_user_id, _consent_id, _locale)` and applies the value. The `access_visibility` example is only a declaration; there is no admin audit page here.
+The `access_visibility` consent drives the activity audit. The administrator sees site usage, visit durations and presence time ranges on `/admin/activity` and per account on `/admin/users/[id]/activity`. Each user sees the same data and the list of administrator consultations on `/my/activity`. The consent has three optional levels: `precise` (visits and 15-minute presence slots), `daily` (active days and visit count) and `none` (nothing recorded). The effective value decides what is written at capture time. There is no page-level detail and no automatic purge for now; data is kept until account deletion, a lower level or a withdrawal. See [`docs/agents/activity.md`](docs/agents/activity.md).
+
+A consuming project can still call `get_user_effective_consent(_user_id, _consent_id, _locale)` and apply the value in its own stored function or job.
 
 Helm: `consent.enabled`, `consent.config` (inline YAML) or `consent.existingConfigMap`. The chart mounts the file at `/etc/my-app/consent.yaml`; after the first deploy, apply changes with `pnpm consent:sync`.
 

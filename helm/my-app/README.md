@@ -131,6 +131,8 @@ $ helm upgrade --install my-app oci://ghcr.io/stephane-klein/charts/my-app \
 
 The `invitationsModeration.enabled` value defaults to `false`, and the email address is empty.
 
+`invitationsModeration.adminDisplayName` and `invitationsModeration.adminEmail` are shown together in parentheses on the public `/privacy` page. Both values are optional; a missing value is omitted from the text.
+
 ## Managing users (idempotent GitOps)
 
 After deploying the chart, provision or reconcile the set of users idempotently through the admin API. This is the GitOps pattern: a configuration file declares the desired users, and a runner applies it — create/update/delete in one atomic `PUT /api/v1/admin/users/sync`, re-applicable without error and with a stable final state.

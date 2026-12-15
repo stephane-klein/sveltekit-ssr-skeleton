@@ -23,6 +23,7 @@ invitations:
 invitationsModeration:
   enabled: false
   adminEmail: ""
+  adminDisplayName: ""
 
 # Consent collection. Off by default.
 # When enabled, the chart renders consent.config into a ConfigMap and mounts it at

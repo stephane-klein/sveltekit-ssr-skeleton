@@ -42,6 +42,13 @@
             >
                 {m.nav_consents()}
             </a>
+            <a
+                href="/my/activity"
+                aria-current={isCurrent("/my/activity") ? "page" : undefined}
+                class={navLinkClass(isCurrent("/my/activity"))}
+            >
+                {m.nav_activity()}
+            </a>
         {/if}
         <a
             href="/my/password"
