@@ -151,6 +151,10 @@ The OpenAPI specification is dynamically generated in `src/routes/(api)/api/v1/o
 
 User-facing text goes through Paraglide JS (`@inlang/paraglide-js`); never hardcode a string in a page or component. Add every new key to `messages/en.json` and `messages/fr.json`, call it with `m.key_name()`, then run `pnpm build` to regenerate `src/lib/paraglide/`. Prefix keys per page or section (`login_title`). Long-form documentation pages are the exception: one component per language, selected with `getLocale()`. See [`docs/agents/i18n.md`](docs/agents/i18n.md) and [ADR 001](docs/decisions/2026-07_001-paraglide-i18n.md).
 
+### UI copy voice
+
+Page titles and navigation labels are neutral nouns without possessives: `Activité`, `Consentements et réponses`, `Profil`. Text addressed to the user uses the second person: `vous`, `votre`, `vos`. Do not write `Mon` or `Mes` in the interface. When a message quotes a page title, use the exact neutral title. English follows the same rule: neutral titles and labels, then `you` and `your` in the text. The application name `my-app` is a brand and is not affected.
+
 ## Consent collection
 
 The consent configuration is synchronized from the YAML file mounted at `MY_APP_CONSENT_CONFIG` into `consent_config_versions`; the answers live in `consent_answers`. The private area and the authenticated API are gated by `consentHandle` in `src/hooks.server.js`. A new account from signup or invitation acceptance lands on `/consent/welcome`, which requires an answer to every required consent before `/dashboard`. A one-time flag (`users.consent_welcome_completed_at`) keeps the account there; existing accounts are marked complete and are not redirected. The consent text is the controlled exception to the Paraglide rule: it comes from the YAML and is resolved per locale. Read [`docs/agents/consent.md`](docs/agents/consent.md) before changing the consent.
