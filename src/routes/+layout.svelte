@@ -33,6 +33,14 @@
                 >
                     {m.footer_about()}
                 </a>
+                {#if page.data.user}
+                    <a
+                        href="/stats"
+                        class="text-gray-500 no-underline hover:underline"
+                    >
+                        {m.footer_stats()}
+                    </a>
+                {/if}
                 <a
                     href="/privacy"
                     class="text-gray-500 no-underline hover:underline"

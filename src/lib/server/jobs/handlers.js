@@ -47,9 +47,23 @@ async function demoProcess(payload, { job, signal, workerId }) {
     };
 }
 
+// Writes the anonymous active account totals for yesterday (Europe/Paris).
+// The upsert on the day column makes the handler safe to replay.
+async function statsDaily() {
+    const [row] = await sql.unsafe(
+        `SELECT upsert_site_daily_stats(
+            _day => ((now() AT TIME ZONE 'Europe/Paris')::date - 1)
+        ) AS doc`,
+    );
+
+    return row.doc;
+}
+
 export const JOB_HANDLERS = {
     // Example entries. Replace them with the project's own handlers.
     "demo.wait": demoWait,
     "demo.tick": demoTick,
     "demo.process": demoProcess,
+    // Real handlers.
+    "stats.daily": statsDaily,
 };

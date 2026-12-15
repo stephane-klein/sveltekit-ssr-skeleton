@@ -11,7 +11,7 @@
     "lint": "eslint . --max-warnings 0",
     "lint:pkg": "pnpm npmPkgJsonLint .",
     "test": "node --test \"test/**/*.test.js\"",
-    "test:db": "node --test test/jobs/db.js test/invitations/db.js test/consent/db.js test/activity/db.js",
+    "test:db": "node --test test/jobs/db.js test/invitations/db.js test/consent/db.js test/activity/db.js test/stats/db.js",
     "dev": "bash scripts/export-git-env.sh vite dev",
     "build": "vite build",
     "preview": "bash scripts/export-git-env.sh vite preview",
