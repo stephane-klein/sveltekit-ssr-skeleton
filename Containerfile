@@ -21,7 +21,7 @@ COPY . .
 RUN pnpm build
 
 # ─────────────────────────────────────────────────────
-FROM ghcr.io/betterleaks/betterleaks:v1.10.1 AS betterleaks
+FROM ghcr.io/betterleaks/betterleaks:v2.0.2 AS betterleaks
 
 FROM node:24-slim
 
@@ -60,8 +60,8 @@ COPY entrypoint.sh /entrypoint.sh
 
 RUN --mount=from=betterleaks,source=/usr/bin/betterleaks,target=/usr/local/bin/betterleaks \
     --mount=type=bind,source=.betterleaks-image.toml,target=/tmp/.betterleaks.toml \
-    betterleaks dir --no-banner --redact --config /tmp/.betterleaks.toml /app && \
-    betterleaks dir --no-banner --redact --config /tmp/.betterleaks.toml /entrypoint.sh
+    betterleaks fs --no-banner --redact --config /tmp/.betterleaks.toml /app && \
+    betterleaks fs --no-banner --redact --config /tmp/.betterleaks.toml /entrypoint.sh
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
   CMD curl -f http://localhost:${PORT:-3000}/-/healthy || exit 1

@@ -184,7 +184,7 @@ function planLineage({ rows, inviterIdByEmail, existingAcceptedByUserId, ancesto
  *     {
  *       email: "new@example.com",
  *       displayName: "New User",
- *       password: "secret",
+ *       password: "password123",
  *       passwordHash: "argon2-secret",
  *       oidcIssuer: null,
  *       oidcSubject: null,
