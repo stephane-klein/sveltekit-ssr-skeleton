@@ -1,6 +1,6 @@
-FROM node:24-slim AS build
+FROM node:26-slim AS build
 
-RUN npm install -g pnpm@12.11.2
+RUN npm install -g pnpm@12.29.0
 
 WORKDIR /app/
 
@@ -23,12 +23,12 @@ RUN pnpm build
 # ─────────────────────────────────────────────────────
 FROM ghcr.io/betterleaks/betterleaks:v2.0.2 AS betterleaks
 
-FROM node:24-slim
+FROM node:26-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g pnpm@12.0.0
+RUN npm install -g pnpm@12.29.0
 
 WORKDIR /app/
 
