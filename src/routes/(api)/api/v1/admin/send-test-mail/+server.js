@@ -1,6 +1,6 @@
 import { email, pipe, safeParse, string } from "valibot";
+import { enqueueJob } from "#lib/server/jobs/enqueue.js";
 import { problem } from "#lib/server/problem.js";
-import { sendMail } from "#lib/server/email/mailer.js";
 import { logger } from "#lib/server/logger.js";
 import { requireAdminToken } from "../_helpers.js";
 
@@ -24,14 +24,14 @@ export async function POST(event) {
     }
 
     try {
-        const info = await sendMail({ to, subject: SUBJECT, text: TEXT });
-        logger.info({ messageId: info.messageId, to, subject: SUBJECT }, "Test email sent");
+        const job = await enqueueJob("email.send", {}, { transientPayload: { to, subject: SUBJECT, text: TEXT } });
+        logger.info({ jobId: job.id, to, subject: SUBJECT }, "Test email queued");
         return Response.json({
-            data: { messageId: info.messageId, to, subject: SUBJECT },
+            data: { jobId: job.id, to, subject: SUBJECT },
             _links: { self: { href: "/api/v1/admin/send-test-mail" } },
         });
     } catch (err) {
-        logger.error({ err, to }, "Failed to send test email");
-        return problem(500, `Failed to send email: ${err.message}`, event.request.url);
+        logger.error({ err, to }, "Failed to queue test email");
+        return problem(500, `Failed to queue email: ${err.message}`, event.request.url);
     }
 }

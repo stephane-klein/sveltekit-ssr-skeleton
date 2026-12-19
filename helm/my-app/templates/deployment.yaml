@@ -98,6 +98,8 @@ spec:
               value: {{ .Values.invitations.enabled | quote }}
             - name: INVITATIONS_MODERATION_ENABLED
               value: {{ .Values.invitationsModeration.enabled | quote }}
+            - name: MY_APP_WORKER_MODE
+              value: "in-process"
             {{- if .Values.consent.enabled }}
             - name: MY_APP_CONSENT_CONFIG
               value: /etc/my-app/consent.yaml

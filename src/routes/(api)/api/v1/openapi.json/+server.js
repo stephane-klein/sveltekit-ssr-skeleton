@@ -381,7 +381,7 @@ export function GET() {
                     responses: {
                         200: {
                             description:
-                                "Invitation approved; the invitation email and creator notification are attempted",
+                                "Invitation approved; the invitation email and creator notification are queued",
                             content: {
                                 "application/json": {
                                     schema: {
@@ -390,8 +390,8 @@ export function GET() {
                                             data: {
                                                 type: "object",
                                                 properties: {
-                                                    invitee_email_sent: { type: "boolean" },
-                                                    inviter_notified: { type: "boolean" },
+                                                    invitee_email_queued: { type: "boolean" },
+                                                    inviter_notification_queued: { type: "boolean" },
                                                 },
                                             },
                                         },
@@ -537,7 +537,7 @@ export function GET() {
                     },
                     responses: {
                         200: {
-                            description: "Email sent",
+                            description: "Email queued",
                             content: {
                                 "application/json": {
                                     schema: {
@@ -546,7 +546,7 @@ export function GET() {
                                             data: {
                                                 type: "object",
                                                 properties: {
-                                                    messageId: { type: "string", example: "<abc123@localhost>" },
+                                                    jobId: { type: "string", example: "42" },
                                                     to: { type: "string", format: "email" },
                                                     subject: { type: "string" },
                                                 },

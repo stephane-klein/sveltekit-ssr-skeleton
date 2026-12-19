@@ -51,6 +51,20 @@ A job carries two JSON objects:
 
 The handler receives `payload` as its first argument and `transientPayload` in its context. `enqueueJob` fills both columns. The SQL functions clear `transient_payload` when the job succeeds or reaches a terminal `failed` state; a `pending` retry keeps it. The cleared value is no longer in the live table, but it can still exist in PostgreSQL backups and write-ahead logs.
 
+## Email jobs
+
+Email sending runs through the queue. The server code renders the message and inserts a job; the worker calls the SMTP transport. The route response no longer waits for SMTP.
+
+| Kind                         | `payload`      | `transient_payload`                      | Effect after a successful send           |
+| :--------------------------- | :------------- | :--------------------------------------- | :--------------------------------------- |
+| `email.send`                 | `{}`           | `to`, `subject`, `text`, optional `html` | none                                     |
+| `email.invitation`           | `invitationId` | same message fields                      | inserts one `invitation_email_sends` row |
+| `email.inviter_notification` | `invitationId` | same message fields                      | sets `invitations.inviter_notified_at`   |
+
+The email job handlers live in `src/lib/server/jobs/handlers.js`. Callers call `enqueueJob` directly; `src/lib/server/email/invitation.js` renders the invitation templates. The `send-test-mail` API also queues an `email.send` job and returns its job id. Its SMTP result is stored later in `jobs.result` or `jobs.last_error`.
+
+A mail job can run twice after a worker crash. A duplicate email is possible when the worker dies after SMTP accepted the message and before `complete_job` marks the job succeeded. The handlers are not exactly-once.
+
 ## What a killed worker means
 
 When a worker is killed, its running row keeps `state = 'running'` and its last heartbeat. No other worker can claim it while it is running.

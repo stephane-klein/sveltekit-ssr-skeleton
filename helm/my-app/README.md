@@ -49,6 +49,10 @@ $ mise run destroy-helm-test
 
 The chart creates a CNPG `Cluster` resource in the same namespace. The CNPG operator automatically generates an app secret named `<clusterName>-app` (default: `my-app-app`) with keys: `host`, `port`, `dbname`, `username`, `password`. The connection URL is built at pod startup as `postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)` and exposed via `MY_APP_POSTGRES_URL`.
 
+### Job worker
+
+The Deployment starts the job worker inside the web process with `MY_APP_WORKER_MODE=in-process`. Asynchronous jobs, including email sending, and cron tasks run in the same pod as the HTTP server. When `app.replicaCount` is greater than 1, every pod runs a worker; PostgreSQL locking and the cron compare-and-swap prevent duplicate claims and duplicate scheduled runs.
+
 ### OpenID Connect (OIDC)
 
 The application can authenticate users via OpenID Connect. The implementation is currently specific to **Authelia** (endpoint paths are hardcoded to Authelia's convention).
