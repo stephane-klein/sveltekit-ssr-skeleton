@@ -23,7 +23,7 @@ The queue implementation is deliberately small: one worker processes one job at 
 
 ## Tables and states
 
-`jobs` holds one row per job. The table, its columns and the notification trigger are documented with `COMMENT ON` in [`sqls/migrations/00013_jobs.sql`](../../sqls/migrations/00013_jobs.sql).
+`jobs` holds one row per job. The table, its columns and the notification trigger are documented with `COMMENT ON` in [`sqls/migrations/00013_jobs.sql`](../../sqls/migrations/00013_jobs.sql) and [`sqls/migrations/00026_jobs_transient_payload.sql`](../../sqls/migrations/00026_jobs_transient_payload.sql).
 
 The schema enforces the lock invariant: a `running` row has both `locked_at` and `locked_by`; every other state has both null. The worker identifier is generated once per worker process by `createWorkerId()` in `src/lib/server/jobs/worker.js`; it is not a database object. The hostname and PID help an operator find the process, and the random suffix separates two workers that reuse the same PID.
 
@@ -31,14 +31,25 @@ The schema enforces the lock invariant: a `running` row has both `locked_at` and
 
 ## Job lifecycle
 
-1. The server code calls `enqueueJob`, which inserts a row into `jobs` with `state = 'pending'`. The `AFTER INSERT` trigger sends `pg_notify('jobs_ready', '')`.
+1. The server code calls `enqueueJob` with a durable `payload` and an optional `transientPayload`, and inserts a row into `jobs` with `state = 'pending'`. The `AFTER INSERT` trigger sends `pg_notify('jobs_ready', '')`.
 2. An idle worker is woken by the notification, or by its five-second poll, and calls `claim_job`.
 3. `claim_job` selects the oldest due pending row with `FOR UPDATE SKIP LOCKED`, sets `state = 'running'`, increments `attempts`, and stores `started_at`, `locked_at`, and the worker identifier.
 4. The worker sends a heartbeat every 30 seconds. `heartbeat_job` returns false when the claim is lost; the worker then aborts the handler.
-5. On success, `complete_job` stores the result and sets `succeeded`. On failure, `fail_job` sets `pending` with a backoff delay, or `failed` when `attempts >= max_attempts`.
-6. `requeue_expired_jobs` runs at worker start and every minute. It releases rows whose heartbeat is older than the lock timeout.
+5. On success, `complete_job` stores the result, clears `transient_payload`, and sets `succeeded`. On failure, `fail_job` sets `pending` with a backoff delay and keeps `transient_payload` for the retry, or sets `failed` when `attempts >= max_attempts` and clears `transient_payload`.
+6. `requeue_expired_jobs` runs at worker start and every minute. It releases rows whose heartbeat is older than the lock timeout. When attempts are exhausted, it marks the row `failed` and clears `transient_payload`.
 
 `fail_job` receives the retry time from `nextRetryAt`: 30 seconds after the first failure, then 60, 120, and so on, capped at one hour.
+
+`stop_job` also clears `transient_payload` when an operator stops a job, because the stopped job is failed for good.
+
+## Transient payload
+
+A job carries two JSON objects:
+
+- `payload` is the durable input. It stays in the job history after the job ends, so it is a good place for identifiers and small metadata.
+- `transient_payload` is input for the current run that must not outlive the job, such as a rendered email body or a link with a token.
+
+The handler receives `payload` as its first argument and `transientPayload` in its context. `enqueueJob` fills both columns. The SQL functions clear `transient_payload` when the job succeeds or reaches a terminal `failed` state; a `pending` retry keeps it. The cleared value is no longer in the live table, but it can still exist in PostgreSQL backups and write-ahead logs.
 
 ## What a killed worker means
 

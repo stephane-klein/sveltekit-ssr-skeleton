@@ -1125,6 +1125,7 @@ AS $$
     WITH completed AS (
         UPDATE jobs
         SET state = 'succeeded',
+            transient_payload = '{}'::jsonb,
             result = _result,
             finished_at = now(),
             locked_at = NULL,
@@ -1139,7 +1140,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION complete_job(bigint, text, integer, jsonb)
-    IS 'Marks a running job succeeded; returns false when the worker no longer owns that attempt.';
+    IS 'Marks a running job succeeded, clears its transient payload, and returns false when the worker no longer owns that attempt.';
 
 DROP FUNCTION IF EXISTS fail_job(bigint, text, text, timestamp with time zone);
 
@@ -1172,6 +1173,10 @@ AS $$
             finished_at = CASE
                 WHEN attempts >= max_attempts THEN now()
                 ELSE NULL
+            END,
+            transient_payload = CASE
+                WHEN attempts >= max_attempts THEN '{}'::jsonb
+                ELSE transient_payload
             END
         WHERE id = _id
           AND state = 'running'
@@ -1183,7 +1188,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION fail_job(bigint, text, integer, text, timestamp with time zone)
-    IS 'Marks a running job failed; returns pending for a retry or failed when attempts are exhausted.';
+    IS 'Marks a running job failed; returns pending for a retry or failed when attempts are exhausted. Clears the transient payload on terminal failure.';
 
 CREATE OR REPLACE FUNCTION heartbeat_job(
     _id bigint,
@@ -1229,6 +1234,10 @@ AS $$
         finished_at = CASE
             WHEN attempts >= max_attempts THEN now()
             ELSE NULL
+        END,
+        transient_payload = CASE
+            WHEN attempts >= max_attempts THEN '{}'::jsonb
+            ELSE transient_payload
         END
     WHERE state = 'running'
       AND locked_at < _locked_before
@@ -1236,7 +1245,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION requeue_expired_jobs(timestamp with time zone)
-    IS 'Releases jobs whose heartbeat stopped; safe to run from several workers at once.';
+    IS 'Releases jobs whose heartbeat stopped; safe to run from several workers at once. Clears the transient payload when attempts are exhausted.';
 
 CREATE OR REPLACE FUNCTION stop_job(_id bigint)
 RETURNS text
@@ -1245,6 +1254,7 @@ AS $$
     WITH stopped AS (
         UPDATE jobs
         SET state = 'failed',
+            transient_payload = '{}'::jsonb,
             last_error = 'stopped by an operator',
             locked_at = NULL,
             locked_by = NULL,
@@ -1257,7 +1267,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION stop_job(bigint)
-    IS 'Stops a pending or running job and marks it failed; returns the new state, or no row when the job was already finished.';
+    IS 'Stops a pending or running job, clears its transient payload, and marks it failed; returns the new state, or no row when the job was already finished.';
 
 CREATE OR REPLACE FUNCTION simulate_worker_crash(_id bigint)
 RETURNS text
